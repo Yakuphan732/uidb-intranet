@@ -10,9 +10,9 @@ window.UIDB_AYAR = {
   kurum: "Helal Akreditasyon Kurumu",
   birim: "Uluslararası İlişkiler Dairesi Başkanlığı",
   firebase: {
-    apiKey: "",
-    authDomain: "",
-    projectId: "",
-    appId: ""
+    apiKey: "AIzaSyCCJRBTdPXT6jtR2MIQF__lHq1Ah6zIJPM",
+    authDomain: "intra-c8db0.firebaseapp.com",
+    projectId: "intra-c8db0",
+    appId: "1:234388255097:web:5cb2f522c9f4a7031ebfa8"
   }
 };
