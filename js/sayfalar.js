@@ -177,13 +177,28 @@
     ${var_ ? ben ? dugme("sifre-form", "Şifreyi değiştir", { is: "degistir" }) : "" : dugme("sifre-form", "Ortak şifreyi belirle", { is: "olustur" }, "ana")}
     ${diger.length ? h`<h3 class="ara-baslik">Yedek yönetici hesapları</h3><p class="not">Ortak şifre unutulursa bu e-posta hesaplarıyla girilir.</p>${tablo(["E-posta", ""], diger.map(u => [u.eposta, u.id === S.ben.uid ? "Siz" : dugme("uye-sil", "Erişimi kaldır", { id: u.id }, "ufak tehlike")]), "")}` : ""}`;
   };
+  const zamanM = z => z ? new Date(z).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "medium", timeStyle: "short" }) : "–";
+  const farkM = (x, l) => l.islem === "Eklendi" ? `${x.alan}: ${x.yeni}` : l.islem === "Silindi" || !x.yeni ? `${x.alan}: ${x.eski}${l.islem === "Düzenlendi" ? " → (boş)" : ""}` : `${x.alan}: ${x.eski || "(boş)"} → ${x.yeni}`;
+  const logL = () => V.loglar.filter(l => (!S.islem || l.islem === S.islem) && uyar(l.kim, l.hesap, l.kayitTuru, l.kayit, zamanM(l.zaman), ...(l.degisen || []).map(x => farkM(x, l))));
+  function loglar() {
+    Depo.logDinle();
+    if (Depo.logHata) return h`<section class="kutu"><h2>Loglar henüz açılamıyor</h2><p>${Depo.logHata === "permission-denied" ? "Firebase erişim kuralları güncellenmeli: depodaki firestore.rules dosyasının tamamını Firestore → Rules bölümüne yapıştırıp Publish deyin, sonra bu sayfayı yenileyin. O zamana kadar yapılan değişiklikler loglanmaz." : "Sunucuya ulaşılamadı. Bağlantınızı kontrol edip sayfayı yenileyin."}</p></section>`;
+    return h`<div class="arac">${secim("islem", "İşlem", S.islem, [["", "Tümü"], ...["Eklendi", "Düzenlendi", "Silindi", "Tür değişti", "Veri yüklendi", "Giriş"].map(x => [x, x])])}${araKutu("Kişi, kayıt veya değer")}${dugme("csv", "Excel'e aktar")}</div>
+    ${tablo(["Zaman", "Kim", "İşlem", "Kayıt", "Ayrıntı"], logL().map(l => [h`<span class="tek-satir">${zamanM(l.zaman)}</span>`, l.kim || "Belirtilmedi", h`<span class="durum ${{ "Eklendi": "iyi", "Silindi": "iptal", "Tür değişti": "bekle", "Düzenlendi": "bekle" }[l.islem] || ""}">${l.islem}</span>`, h`<b>${l.kayit}</b><small>${l.kayitTuru}</small>`,
+      l.degisen?.length ? l.islem === "Düzenlendi" ? h`<ul class="farklar">${l.degisen.map(x => h`<li>${farkM(x, l)}</li>`)}</ul>` : h`<details><summary>${l.islem === "Eklendi" ? "Girilen bilgiler" : "Önceki bilgiler"}</summary><ul class="farklar">${l.degisen.map(x => h`<li>${farkM(x, l)}</li>`)}</ul></details>` : "–"]), V.loglar.length ? "Seçime uyan log yok." : "Henüz log yok. Bundan sonraki işlemler burada listelenir.")}
+    <p class="not">Son ${Depo.tip === "bulut" ? 300 : 500} işlem gösterilir. Loglar siteden değiştirilemez ve silinemez. “Kim” bilgisi, kişinin sol menüde seçtiği addır; doğrulanmaz.</p>`;
+  }
   SAYFA.yonetim = () => !yonetici() ? bos("Bu sayfa yöneticilere açıktır.") : h`${ust("Yönetim")}
+    <div class="arac"><div class="sekmeler" role="group" aria-label="Bölüm">${[["genel", "Genel"], ["loglar", "Loglar"]].map(([v, m]) => h`<button type="button" data-eylem="yon-sekme" data-v="${v}" aria-pressed="${S.yonSekme === v}">${m}</button>`)}</div></div>
+    ${S.yonSekme === "loglar" ? loglar() : genel()}`;
+  const genel = () => h`
     <section class="kutu"><h2>Ortak giriş</h2>${Depo.tip === "yerel" ? h`<p>Site şu an yerel modda: girilenler yalnız bu tarayıcıda durur. Ortak kullanım için README.md dosyasındaki Firebase adımlarını tamamlayıp js/ayar.js dosyasını doldurun.</p>` : ortakGiris()}</section>
     <section class="kutu"><div class="baslik"><h2>Resmî tatiller</h2>${ekleD("tatiller", "Tatil ekle")}</div><p class="not">İzin günleri bu listeye göre hesaplanır. Her yıl için tatilleri ekleyin.</p>
     ${tablo(["Tatil", "Tarih", "Süre", ""], [...V.tatiller].sort((a, b) => a.baslangic.localeCompare(b.baslangic)).map(t => [t.ad, Y.aralik(t.baslangic, t.bitis), t.yarimGun ? "Yarım gün" : `${Y.fark(t.baslangic, t.bitis) + 1} gün`, duzD("tatiller", t)]), "Tatil girilmemiş.")}</section>
     <section class="kutu"><h2>Veri yükleme ve yedek</h2><p class="not">Yüklenen dosyadaki kayıtlar aynı kimlikli mevcut kayıtların üzerine yazılır; dosyada olmayan kayıtlar silinmez. Yedek dosyası kişisel veri içerir, GitHub deposuna koymayın.</p><div class="eylemler">${dugme("yukle", "Dosyadan yükle", {}, "ana")}${dugme("yedek", "Yedek indir")}</div></section>`;
 
   const CSV = {
+    yonetim: () => [["Zaman", "Kim", "Hesap", "İşlem", "Kayıt Türü", "Kayıt", "Ayrıntı"], logL().map(l => [zamanM(l.zaman), l.kim, l.hesap, l.islem, l.kayitTuru, l.kayit, (l.degisen || []).map(x => farkM(x, l)).join(" | ")])],
     isler: () => [["İş", "Sorumlular", "Son tarih", "Öncelik", "Durum", "Açıklama", "Notlar"], islerL().map(r => [r.baslik, adlar(r.personeller), r.sonTarih, r.oncelik, r.durum, r.aciklama, r.notlar])],
     hareketler: () => [["Personel", "Kayıt", "Tür", "Konu", "Yer", "Başlangıç", "Bitiş", "Süre", "Durum", "Vekâlet Eden", "İşe Dönüş", "Açıklama"], harL().map(x => [adlar(x.kisiler), x.kayit, x.tur, x.konu, x.r.yer, x.r.baslangic, x.r.bitis, sureMetni(x), x.durum, x.r.vekil ? ad(x.r.vekil) : "", x.izin ? Y.isBasi(x.r.bitis, V.tatiller) : "", x.r.aciklama])],
     egitimler: () => [["Eğitim", "Başlangıç", "Bitiş", "Dil", "Ücret", "Sorumlular", "Durum", "İçerik"], egtL().map(r => [r.ad, r.baslangic, r.bitis, r.dil, r.ucret, adlar(r.personeller), r.durum, r.icerik])],

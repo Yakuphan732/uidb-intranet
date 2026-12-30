@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const { h } = Y, V = Depo.veri;
-  const S = window.S = { ben: null, sayfa: "ana", ay: Y.bugun().slice(0, 7), gorunum: matchMedia("(max-width:760px)").matches ? "liste" : "ay", gizli: new Set(), kisi: "", ara: "", sekme: "alanlar", yil: "", durum: "", kayit: "" };
+  const S = window.S = { ben: null, sayfa: "ana", ay: Y.bugun().slice(0, 7), gorunum: matchMedia("(max-width:760px)").matches ? "liste" : "ay", gizli: new Set(), kisi: "", ara: "", sekme: "alanlar", yil: "", durum: "", kayit: "", yonSekme: "genel", islem: "" };
 
   const yonetici = () => S.ben?.rol === "yonetici";
   const kisi = id => V.personel.find(p => p.id === id);
@@ -154,5 +154,13 @@
     return { kayit: y, digerKisiler: k === "etkinlikler" ? [] : kisiler.slice(1) };
   }
 
-  window.M = { KAYIT, cevir, SEMA, TURLER, BEKLEYEN, sinif, yonetici, kisi, ad, adlar, sirali, aktif, yetki, atanan, yalnizDurum, olaylar, uyarilar, kendi, izinDurum, yokluklar };
+  /* ---- Loglar: değerler o anki okunur hâliyle saklanır ---- */
+  const logTuru = (k, r) => k === "etkinlikler" ? r.tur || "Takvim kaydı" : k === "uyeler" ? "Hesap" : SEMA[k]?.ad || k;
+  const logOzet = (k, r) => [r.baslik || r.konu || (k !== "personel" && r.personelId ? "" : r.ad) || r.ad || r.ay || r.eposta, r.personelId && ad(r.personelId), r.baslangic && Y.aralik(r.baslangic, r.bitis)].filter(Boolean).join(", ").slice(0, 300);
+  function logFark(k, eski, yeni) {
+    const deger = (a, r) => { const v = r?.[a.k]; if (v == null || v === "" || (Array.isArray(v) && !v.length)) return ""; return String(a.t === "kisi" ? ad(v) : a.t === "kisiler" ? adlar(v) : a.t === "date" ? Y.uzun(v) : a.t === "satirlar" ? v.join("; ") : a.t === "onay" ? (v ? "Evet" : "Hayır") : v).slice(0, 500); };
+    return (SEMA[k]?.alan || []).map(a => ({ alan: a.e.replace(/ \(.*\)$/, ""), eski: deger(a, eski), yeni: deger(a, yeni) })).filter(x => x.eski !== x.yeni);
+  }
+
+  window.M = { logTuru, logOzet, logFark, KAYIT, cevir, SEMA, TURLER, BEKLEYEN, sinif, yonetici, kisi, ad, adlar, sirali, aktif, yetki, atanan, yalnizDurum, olaylar, uyarilar, kendi, izinDurum, yokluklar };
 })();

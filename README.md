@@ -32,7 +32,7 @@ Birim içi görev dağılımı, izin, görevlendirme, denetim, eğitim, tez ve t
 2. **Yönetim → Ortak şifreyi belirle** ile tüm personelin kullanacağı şifreyi oluşturun. Başka projede kullanıyorsanız önce `js/ayar.js` içindeki `ortakEposta` alan adını kendi projenizinkiyle değiştirin.
 
 ## Giriş ve yetki
-Tüm personel tek ortak şifreyle girer; bu hesap yöneticidir, her kaydı görür ve değiştirir. Kaydı kimin değiştirdiği izlenmez. İlk kurulumdaki e-postalı hesap yedektir (giriş ekranı → *Yedek yönetici girişi*).
+Tüm personel tek ortak şifreyle girer; bu hesap yöneticidir, her kaydı görür ve değiştirir. Değişiklikler **Yönetim → Loglar** altında tutulur; kişi, sol menüde seçtiği adla görünür (doğrulanmaz). Loglar siteden silinemez, gerekirse Firebase konsolundan `loglar` koleksiyonu temizlenir. İlk kurulumdaki e-postalı hesap yedektir (giriş ekranı → *Yedek yönetici girişi*).
 
 ## Bakım
 - Her yılın resmî tatillerini **Yönetim** sayfasına ekleyin; izin günü hesabı bu listeyi kullanır.

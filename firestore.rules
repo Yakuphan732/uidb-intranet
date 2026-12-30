@@ -23,6 +23,14 @@ service cloud.firestore {
     match /tezler/{id}       { allow read: if uye(); allow write: if yonetici(); }
     match /tatiller/{id}     { allow read: if uye(); allow write: if yonetici(); }
 
+    // Loglar: yalnız eklenir; kimse değiştiremez veya silemez
+    match /loglar/{id} {
+      allow read: if yonetici();
+      allow create: if uye() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.zaman == request.time;
+      allow update, delete: if false;
+    }
+
     // Aylık rapor: sorumlusu yalnız durumunu değiştirebilir
     match /raporlama/{id} {
       allow read: if uye();

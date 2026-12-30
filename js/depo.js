@@ -6,7 +6,7 @@
   const ORTAK = ["personel", "duyurular", "etkinlikler", "egitimler", "yokluk", "gorevlendirmeler", "isler", "raporlama", "ulkeGruplari", "tezler", "tatiller"];
   const HEPSI = [...ORTAK, "izinler"];
   const A = window.UIDB_AYAR.firebase;
-  const veri = Object.fromEntries([...HEPSI, "uyeler"].map(k => [k, []]));
+  const veri = Object.fromEntries([...HEPSI, "uyeler", "loglar"].map(k => [k, []]));
 
   /* İzinlerin türü/açıklaması gizli kalır; herkes yalnız "yokluk" kaydını görür.
      Denetim kişisel bilgi olmadığından tür olarak yalnız o yazılır. */
@@ -17,7 +17,7 @@
     let bildir = () => { };
     const oku = () => { try { return JSON.parse(localStorage.getItem(ANAHTAR)); } catch { return null; } };
     const sakla = () => {
-      try { localStorage.setItem(ANAHTAR, JSON.stringify(Object.fromEntries(HEPSI.map(k => [k, veri[k]])))); } catch { /* bellek kapalıysa oturum boyunca çalışır */ }
+      try { localStorage.setItem(ANAHTAR, JSON.stringify(Object.fromEntries([...HEPSI, "loglar"].map(k => [k, veri[k]])))); } catch { /* bellek kapalıysa oturum boyunca çalışır */ }
     };
     const koy = (k, id, d) => { const i = veri[k].findIndex(x => x.id === id); const y = { ...(i < 0 ? {} : veri[k][i]), ...d, id }; i < 0 ? veri[k].push(y) : veri[k][i] = y; };
     const at = (k, id) => { veri[k] = veri[k].filter(x => x.id !== id); };
@@ -26,8 +26,8 @@
       basla(cb, degisti) {
         bildir = degisti;
         const v = oku() || structuredClone(window.BASLANGIC_VERISI || {});
-        HEPSI.forEach(k => veri[k] = v[k] || []);
-        window.addEventListener("storage", e => { if (e.key === ANAHTAR) { const n = oku(); if (n) { HEPSI.forEach(k => veri[k] = n[k] || []); bildir(); } } });
+        [...HEPSI, "loglar"].forEach(k => veri[k] = v[k] || []);
+        window.addEventListener("storage", e => { if (e.key === ANAHTAR) { const n = oku(); if (n) { [...HEPSI, "loglar"].forEach(k => veri[k] = n[k] || []); bildir(); } } });
         cb({ uid: "yerel", rol: "yonetici", personelId: "" });
       },
       async yaz(islemler) {
@@ -35,6 +35,8 @@
         try { for (const [t, k, id, d] of islemler) t === "sil" ? at(k, id) : koy(k, id, d); sakla(); } finally { Depo.icYazim = false; }
         bildir();
       },
+      async logYaz(l) { veri.loglar = [...l.map(x => ({ ...x, id: Y.kimlik(), zaman: Date.now() })), ...veri.loglar].slice(0, 500); sakla(); bildir(); },
+      logDinle() { },
       async cikis() { },
     };
   }
@@ -43,15 +45,16 @@
     firebase.initializeApp(A);
     const auth = firebase.auth(), db = firebase.firestore();
     auth.languageCode = "tr";
-    let kapat = [];
+    let kapat = [], logAcik = false, degisti_ = () => { };
     const dinle = (k, sorgu, degisti, hata) => new Promise(coz => {
       kapat.push(sorgu.onSnapshot(s => { veri[k] = s.docs.map(d => ({ ...d.data(), id: d.id })); coz(); degisti(); }, e => { coz(); hata(k, e); }));
     });
     return {
       tip: "bulut",
       basla(cb, degisti, hata) {
+        degisti_ = degisti;
         auth.onAuthStateChanged(async u => {
-          kapat.forEach(f => f()); kapat = [];
+          kapat.forEach(f => f()); kapat = []; logAcik = false; Depo.logHata = "";
           Object.keys(veri).forEach(k => veri[k] = []);
           if (!u) return cb(null);
           try {
@@ -79,6 +82,21 @@
           await b.commit();
         }
       },
+      /* Loglar yalnız eklenebilir; sonradan değiştirilemez ve silinemez (firestore.rules). */
+      async logYaz(l) {
+        const u = auth.currentUser; if (!u) return;
+        const b = db.batch();
+        l.forEach(x => b.set(db.collection("loglar").doc(), { ...x, hesap: u.email || "", uid: u.uid, zaman: firebase.firestore.FieldValue.serverTimestamp() }));
+        await b.commit();
+      },
+      /* Son 300 kayıt, yalnız Loglar açıldığında okunur. */
+      logDinle() {
+        if (logAcik) return; logAcik = true;
+        kapat.push(db.collection("loglar").orderBy("zaman", "desc").limit(300).onSnapshot(s => {
+          veri.loglar = s.docs.map(d => { const x = d.data({ serverTimestamps: "estimate" }); return { ...x, id: d.id, zaman: x.zaman?.toMillis?.() || 0 }; });
+          Depo.logHata = ""; degisti_();
+        }, e => { Depo.logHata = e.code || "hata"; degisti_(); }));
+      },
       giris: (e, p) => auth.signInWithEmailAndPassword(e, p),
       sifreUnuttum: e => auth.sendPasswordResetEmail(e),
       cikis: () => auth.signOut(),
@@ -103,22 +121,44 @@
   }
 
   const m = A.apiKey && A.projectId ? bulut() : yerel();
+  /* Log yazılamazsa asıl işlem etkilenmez. */
+  const logla = l => l.length ? m.logYaz(l.map(x => ({ kim: Depo.kim(), degisen: [], ...x }))).catch(e => console.warn("Log yazılamadı", e.code || e)) : null;
+  function farklar(islemler) {
+    const l = [];
+    for (const [t, k, id, d] of islemler) {
+      if (k === "yokluk") continue; // izin kaydının özeti
+      const eski = veri[k].find(x => x.id === id), yeni = t === "sil" ? null : { ...eski, ...d };
+      if (!eski && !yeni) continue;
+      const degisen = M.logFark(k, eski, yeni);
+      if (eski && yeni && !degisen.length) continue;
+      l.push({ islem: !eski ? "Eklendi" : !yeni ? "Silindi" : "Düzenlendi", kayitTuru: M.logTuru(k, yeni || eski), kayit: M.logOzet(k, yeni || eski), degisen });
+    }
+    return l;
+  }
+  async function yaz(islemler, ozel) { const l = ozel || farklar(islemler); await m.yaz(islemler); logla(l); }
+  const sarmala = (f, islem, kayit) => f && (async (...a) => { const r = await f(...a); logla([{ islem, kayitTuru: "Hesap", kayit }]); return r; });
+
   window.Depo = {
-    veri, HEPSI, ...m,
-    kaydet: (k, kayit) => m.yaz([["yaz", k, kayit.id, kayit]]),
-    sil: (k, id) => m.yaz([["sil", k, id]]),
+    veri, HEPSI, ...m, yaz, logHata: "",
+    kim: () => "",
+    ortakOlustur: sarmala(m.ortakOlustur, "Eklendi", "Ortak hesap ve şifre"),
+    sifreDegistir: sarmala(m.sifreDegistir, "Düzenlendi", "Ortak şifre"),
+    girisLogu: () => logla([{ islem: "Giriş", kayitTuru: "Hesap", kayit: "Siteye giriş" }]),
+    kaydet: (k, kayit) => yaz([["yaz", k, kayit.id, kayit]]),
+    sil: (k, id) => yaz([["sil", k, id]]),
     /* İzin + herkese açık yokluk kaydı tek işlemde yazılır. */
-    izinKaydet: kayit => m.yaz([["yaz", "izinler", kayit.id, kayit], ["yaz", "yokluk", kayit.id, yoklukKaydi(kayit)]]),
+    izinKaydet: kayit => yaz([["yaz", "izinler", kayit.id, kayit], ["yaz", "yokluk", kayit.id, yoklukKaydi(kayit)]]),
     /* Kayıt türü değişince yenisi yazılır, eskisi silinir (tek işlem: ya hepsi ya hiçbiri). */
     donustur(eskiK, eskiId, yeniK, kayitlar) {
       const sil = [["sil", eskiK, eskiId], ...(eskiK === "izinler" ? [["sil", "yokluk", eskiId]] : [])];
-      return m.yaz([...sil, ...kayitlar.flatMap(r => [["yaz", yeniK, r.id, r], ...(yeniK === "izinler" ? [["yaz", "yokluk", r.id, yoklukKaydi(r)]] : [])])]);
+      const eski = veri[eskiK].find(x => x.id === eskiId), l = kayitlar.map(r => ({ islem: "Tür değişti", kayitTuru: M.logTuru(yeniK, r), kayit: M.logOzet(yeniK, r), degisen: [{ alan: "Kayıt türü", eski: M.KAYIT[eskiK], yeni: M.KAYIT[yeniK] }, ...M.logFark(eskiK, eski, null)] }));
+      return yaz([...sil, ...kayitlar.flatMap(r => [["yaz", yeniK, r.id, r], ...(yeniK === "izinler" ? [["yaz", "yokluk", r.id, yoklukKaydi(r)]] : [])])], l);
     },
-    izinSil: id => m.yaz([["sil", "izinler", id], ["sil", "yokluk", id]]),
+    izinSil: id => yaz([["sil", "izinler", id], ["sil", "yokluk", id]]),
     yukle(paket) {
       const o = [];
       for (const k of HEPSI) for (const r of paket[k] || []) if (r && r.id) o.push(["yaz", k, String(r.id), r]);
-      return m.yaz(o).then(() => o.length);
+      return yaz(o, [{ islem: "Veri yüklendi", kayitTuru: "Dosya", kayit: `${o.length} kayıt` }]).then(() => o.length);
     },
   };
 })();

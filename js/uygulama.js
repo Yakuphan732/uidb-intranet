@@ -5,6 +5,7 @@
   const MENU = [["ana", "Ana sayfa"], ["takvim", "Takvim"], ["gorevler", "Görev dağılımı"], ["isler", "İş takibi"], ["hareketler", "İzin, görev, denetim"], ["egitimler", "Eğitimler"], ["tezler", "Tez takibi"], ["personel", "Personel"], ["yonetim", "Yönetim"]];
   const koy = (el, x) => { el.innerHTML = String(x); };
   const pencere = $("#pencere");
+  let girisYeni = false;
   let acik = null; // açık form: {k, id, kayit}
 
   function mesaj(m, hata) {
@@ -16,6 +17,10 @@
   const hataMetni = e => HATA[e?.code] || `İşlem tamamlanamadı (${e?.code || e?.message || "bilinmeyen hata"}).`;
   async function dene(is, tamam) { try { await is(); if (tamam) mesaj(tamam); return true; } catch (e) { console.error(e); mesaj(hataMetni(e), true); return false; } }
 
+  /* Ortak hesapta kişi, bu tarayıcıda seçtiği adla loglanır */
+  const benKim = () => { try { return localStorage.getItem("uidb-ben") || ""; } catch { return S.benId || ""; } };
+  Depo.kim = () => { const b = S.ben; if (!b) return ""; if (b.eposta === UIDB_AYAR.ortakEposta && b.eposta) return M.kisi(benKim())?.ad || ""; return M.kisi(b.personelId)?.ad || b.eposta || "Yönetici"; };
+
   /* ---- Çizim ---- */
   function ciz() {
     const b = S.ben;
@@ -25,7 +30,7 @@
     koy($("#menu"), h`${MENU.filter(([s]) => s !== "yonetim" || M.yonetici()).map(([s, m]) => h`<a href="#${s}" ${s === S.sayfa ? new Y.Ham('aria-current="page"') : ""}>${m}</a>`)}`);
     koy($("#hesap"), Depo.tip === "yerel"
       ? h`<label>Görüntüleyen<select id="rol"><option value="">Yönetici</option>${M.aktif().map(p => h`<option value="${p.id}" ${b.rol !== "yonetici" && b.personelId === p.id ? new Y.Ham("selected") : ""}>${p.ad}</option>`)}</select></label>`
-      : h`<span>${b.eposta === UIDB_AYAR.ortakEposta ? "Ortak hesap" : M.kisi(b.personelId)?.ad || b.eposta}<small>${b.rol === "yonetici" ? "Yönetici" : "Personel"}</small></span><button type="button" class="dugme ufak" data-eylem="cikis">Çıkış</button>`);
+      : h`<span>${b.eposta === UIDB_AYAR.ortakEposta ? "Ortak hesap" : M.kisi(b.personelId)?.ad || b.eposta}<small>${b.rol === "yonetici" ? "Yönetici" : "Personel"}</small></span>${b.eposta === UIDB_AYAR.ortakEposta ? h`<label>Adınız (loglara yazılır)<select id="ben"><option value="">Seçin</option>${M.aktif().map(p => h`<option value="${p.id}" ${p.id === benKim() ? new Y.Ham("selected") : ""}>${p.ad}</option>`)}</select></label>` : ""}<button type="button" class="dugme ufak" data-eylem="cikis">Çıkış</button>`);
     $("#yerel-not").hidden = Depo.tip !== "yerel";
     const o = document.activeElement, id = o?.id && $("#icerik").contains(o) ? o.id : null, sec = id && "selectionStart" in o ? o.selectionStart : null;
     koy($("#icerik"), G.SAYFA[S.sayfa]());
@@ -141,7 +146,7 @@
     onayla(d) { dene(() => Depo.kaydet(d.k, { id: d.id, durum: "Onaylandı" }), "Onaylandı."); },
     rapor(d) { const r = V.raporlama.find(x => x.id === d.id); dene(() => Depo.kaydet("raporlama", { id: r.id, durum: r.durum === "Tamamlandı" ? "Bekliyor" : "Tamamlandı" }), "Güncellendi."); },
     ay(d) { S.ay = +d.n ? Y.ayEkle(S.ay + "-01", +d.n).slice(0, 7) : Y.bugun().slice(0, 7); ciz(); },
-    gorunum(d) { S.gorunum = d.v; ciz(); }, kayit(d) { S.kayit = d.v; S.durum = ""; ciz(); }, sekme(d) { S.sekme = d.s; S.ara = ""; if (S.sayfa === "gorevler") ciz(); },
+    gorunum(d) { S.gorunum = d.v; ciz(); }, kayit(d) { S.kayit = d.v; S.durum = ""; ciz(); }, "yon-sekme"(d) { S.yonSekme = d.v; S.ara = ""; ciz(); }, sekme(d) { S.sekme = d.s; S.ara = ""; if (S.sayfa === "gorevler") ciz(); },
     tur(d) { S.gizli.has(d.t) ? S.gizli.delete(d.t) : S.gizli.add(d.t); ciz(); },
     yazdir: () => print(),
     ics() { const a = S.ay + "-01"; const o = G.suz(M.olaylar(a, Y.ekle(Y.ayEkle(a, 12), -1))); if (!o.length) return mesaj("Aktarılacak kayıt yok.", true); Y.indir("uidb-takvim.ics", Y.ics(o.map(x => ({ ...x, detay: [x.personeller.length ? `Personel: ${M.adlar(x.personeller)}` : "", x.detay].filter(Boolean).join("\n") }))), "text/calendar"); mesaj(`${o.length} kayıt aktarıldı (12 ay).`); },
@@ -168,6 +173,7 @@
     const t = e.target;
     if (t.dataset.sec) { S[t.dataset.sec] = t.value; ciz(); }
     if (t.id === "kayit-turu") return turDegistir(t.value);
+    if (t.id === "ben") { S.benId = t.value; try { localStorage.setItem("uidb-ben", t.value); } catch { } }
     if (t.id === "rol") { S.ben = t.value ? { uid: "yerel-" + t.value, rol: "personel", personelId: t.value } : { uid: "yerel", rol: "yonetici", personelId: "" }; S.kisi = S.durum = ""; yerelSuz(); ciz(); }
     if (t.id === "dosya" && t.files[0]) {
       let p; try { p = JSON.parse(await t.files[0].text()); } catch { p = null; }
@@ -180,7 +186,7 @@
   document.addEventListener("submit", e => {
     e.preventDefault(); const f = e.target;
     if (f.id === "form") formKaydet(f);
-    if (f.id === "giris-form") dene(() => Depo.giris(f.elements.eposta.value.trim(), f.elements.sifre.value));
+    if (f.id === "giris-form") { girisYeni = true; dene(() => Depo.giris(f.elements.eposta.value.trim(), f.elements.sifre.value)).then(ok => { if (!ok) girisYeni = false; }); }
     if (f.id === "sifre-form") {
       const { eski, yeni, tekrar } = f.elements, b = f.querySelector("footer .ana");
       if (yeni.value.length < 12) return mesaj("Şifre en az 12 karakter olmalı.", true);
@@ -196,8 +202,8 @@
     if (Depo.tip !== "yerel") return;
     if (!tumIzin) { tumIzin = Object.getOwnPropertyDescriptor(V, "izinler").value; Object.defineProperty(V, "izinler", { get: () => M.yonetici() || Depo.icYazim ? tumIzin : tumIzin.filter(M.kendi), set: x => { tumIzin = x; }, enumerable: true }); }
   }
-  function yonlendir() { const e = location.hash.slice(1) || "ana", s = ["izinler", "gorevlendirmeler", "denetimler"].includes(e) ? "hareketler" : e; if (G.SAYFA[s]) { if (s !== S.sayfa) Object.assign(S, { ara: "", durum: "", kisi: "", yil: "", kayit: "" }); S.sayfa = s; } ciz(); scrollTo(0, 0); }
+  function yonlendir() { const e = location.hash.slice(1) || "ana", s = ["izinler", "gorevlendirmeler", "denetimler"].includes(e) ? "hareketler" : e; if (G.SAYFA[s]) { if (s !== S.sayfa) Object.assign(S, { ara: "", durum: "", kisi: "", yil: "", kayit: "", islem: "" }); S.sayfa = s; } ciz(); scrollTo(0, 0); }
   addEventListener("hashchange", () => S.ben && !S.ben.yetkisiz && yonlendir());
 
-  Depo.basla(ben => { S.ben = ben; if (ben && !ben.yetkisiz) { yerelSuz(); yonlendir(); } else ciz(); }, () => { if (S.ben && !S.ben.yetkisiz) ciz(); }, (k, e) => { console.error(k, e); mesaj(`${k}: ${hataMetni(e)}`, true); });
+  Depo.basla(ben => { S.ben = ben; if (ben && !ben.yetkisiz) { yerelSuz(); yonlendir(); if (girisYeni) { girisYeni = false; Depo.girisLogu(); } } else ciz(); }, () => { if (S.ben && !S.ben.yetkisiz) ciz(); }, (k, e) => { console.error(k, e); mesaj(`${k}: ${hataMetni(e)}`, true); });
 })();
