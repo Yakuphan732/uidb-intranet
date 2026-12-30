@@ -104,3 +104,5 @@ fieldset{border:0;padding:0;margin:0}legend{font-size:14px;font-weight:500;paddi
 .sekmeler button{white-space:nowrap}.tablo-kap+.not{margin-top:12px}
 @media(min-width:761px){.tablo-kap td[data-b=Tarih],.tablo-kap td[data-b="Ücret"],.tablo-kap td[data-b=Grup]{white-space:nowrap}}
 @media(max-width:760px){.sekmeler{max-width:100%;overflow-x:auto}.sekmeler button{padding:0 10px;font-size:14px}}
+.kayit{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+@media(min-width:761px){.tablo-kap td[data-b="Süre"]{white-space:nowrap}.tablo-kap td[data-b=Personel]{min-width:150px}.tablo-kap td[data-b="Konu / tür"]{min-width:190px}}

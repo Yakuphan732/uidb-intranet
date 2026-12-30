@@ -31,7 +31,7 @@
       const o = turler.map(t => hepsi.find(x => x.tur === t && x.personeller.includes(p.id) && g >= x.baslangic && g <= x.bitis)).find(Boolean);
       return h`<td class="${kapali(g) ? "kapali" : ""}">${o ? h`<button type="button" class="${sinif(o.tur)} ${o.bekliyor ? "bekliyor" : ""}" data-eylem="olay" data-k="${o.k}" data-id="${o.id}" title="${o.baslik}" aria-label="${p.ad}, ${Y.uzun(g)}: ${o.baslik}"></button>` : ""}</td>`;
     })}</tr>`)}</tbody></table></div>
-    <ul class="aciklik">${turler.map(t => h`<li><span class="nokta ${sinif(t)}"></span>${t}</li>`)}<li><span class="nokta bekliyor t-izin"></span>Onay bekleyen</li></ul>`;
+    <ul class="aciklik">${turler.map(t => h`<li><span class="nokta ${sinif(t)}"></span>${t}</li>`)}<li><span class="nokta bekliyor t-gorev"></span>Onay bekleyen görev</li></ul>`;
   }
 
   const SAYFA = {};
@@ -40,7 +40,7 @@
     if (!V.personel.length) return h`${ust("Hoş geldiniz")}<section class="kutu"><h2>Henüz veri yüklenmemiş</h2><p>${yonetici() ? "Yönetim sayfasından başlangıç verisi dosyasını (baslangic-verisi.json) yükleyin. Personel, görev dağılımı, eğitim takvimi, tatiller ve tezler tek adımda gelir." : "Yönetici başlangıç verisini yüklediğinde burada görünecek."}</p>${yonetici() ? h`<a class="dugme ana" href="#yonetim">Yönetim sayfasına git</a>` : ""}</section>`;
     const bugunku = M.olaylar(g, g).filter(o => o.tur !== "Dönem");
     const yakin = M.olaylar(Y.ekle(g, 1), Y.ekle(g, 45)).filter(o => o.baslangic > g).slice(0, 8);
-    const bekleyen = [...V.izinler.map(r => ["izinler", r]), ...V.gorevlendirmeler.map(r => ["gorevlendirmeler", r])].filter(([, r]) => r.durum === "Onay Bekliyor" && (yonetici() || M.kendi(r)));
+    const bekleyen = V.gorevlendirmeler.filter(r => r.durum === "Onay Bekliyor" && (yonetici() || M.kendi(r)));
     const isler = V.isler.filter(r => r.durum !== "Tamamlandı" && (!ben || (r.personeller || []).includes(ben))).sort((a, b) => (a.sonTarih || "9").localeCompare(b.sonTarih || "9")).slice(0, 6);
     const rapor = [...V.raporlama].sort((a, b) => a.ay.localeCompare(b.ay)).filter(r => r.ay >= g.slice(0, 7)).slice(0, 3);
     const duyuru = V.duyurular.filter(d => !d.sonGun || d.sonGun >= g).sort((a, b) => b.tarih.localeCompare(a.tarih)).slice(0, 4);
@@ -50,7 +50,7 @@
     <div class="ikili"><section class="kutu"><h2>Bugün</h2>${bugunku.length ? h`<ul class="liste">${bugunku.map(olaySatir)}</ul>` : bos("Bugün için takvim kaydı yok.")}
       <h2>Yaklaşanlar</h2>${yakin.length ? h`<ul class="liste">${yakin.map(olaySatir)}</ul>` : bos("Önümüzdeki 45 günde kayıt yok.")}</section>
     <div class="yigin">
-      ${bekleyen.length || yonetici() ? h`<section class="kutu"><h2>Onay bekleyenler</h2>${bekleyen.length ? h`<ul class="liste">${bekleyen.map(([k, r]) => h`<li class="onay"><div><b>${ad(r.personelId)}</b><small>${k === "izinler" ? r.tur : `${r.tur} görev: ${r.konu}`} · ${Y.aralik(r.baslangic, r.bitis)}</small></div>${yonetici() ? h`<div class="eylemler">${dugme("onayla", "Onayla", { k, id: r.id }, "ufak ana")}${dugme("duzenle", "İncele", { k, id: r.id }, "ufak")}</div>` : durum(r.durum)}</li>`)}</ul>` : bos("Onay bekleyen kayıt yok.")}</section>` : ""}
+      ${bekleyen.length || yonetici() ? h`<section class="kutu"><h2>Onay bekleyen görevlendirmeler</h2>${bekleyen.length ? h`<ul class="liste">${bekleyen.map(r => h`<li class="onay"><div><b>${ad(r.personelId)}</b><small>${r.tur} görev: ${r.konu} · ${Y.aralik(r.baslangic, r.bitis)}</small></div>${yonetici() ? h`<div class="eylemler">${dugme("onayla", "Onayla", { k: "gorevlendirmeler", id: r.id }, "ufak ana")}${dugme("duzenle", "İncele", { k: "gorevlendirmeler", id: r.id }, "ufak")}</div>` : durum(r.durum)}</li>`)}</ul>` : bos("Onay bekleyen kayıt yok.")}</section>` : ""}
       <section class="kutu"><div class="baslik"><h2>${ben ? "İşlerim" : "Açık işler"}</h2><a href="#isler">Tümü</a></div>${isler.length ? h`<ul class="liste">${isler.map(r => h`<li><button type="button" class="olay-satir" data-eylem="olay" data-k="isler" data-id="${r.id}"><span class="govde"><b>${r.baslik}</b><small class="${r.sonTarih && r.sonTarih < g ? "gecikti" : ""}">${r.sonTarih ? `${r.sonTarih < g ? "Gecikti" : "Son gün"}: ${Y.uzun(r.sonTarih)}` : "Son tarih yok"}${ben ? "" : ` · ${adlar(r.personeller)}`}</small></span></button></li>`)}</ul>` : bos("Açık iş yok.")}</section>
       <section class="kutu"><div class="baslik"><h2>Aylık rapor sorumlusu</h2><a href="#gorevler" data-eylem="sekme" data-s="rapor">Yıllık plan</a></div>${rapor.length ? h`<ul class="liste">${rapor.map(r => h`<li class="yatay"><span>${ayAdi(r.ay)}</span><b>${ad(r.personelId)}</b></li>`)}</ul>` : bos("Planlanmış rapor yok.")}</section>
     </div></div>`;
@@ -126,26 +126,35 @@
     <div class="arac">${secim("durum", "Durum", S.durum, [["", "Tümü"], ...["Başlamadı", "Devam ediyor", "Tamamlandı"].map(x => [x, x])])}${kisiSec()}${araKutu("İş veya not")}</div>
     ${tablo(["İş", "Sorumlular", "Son tarih", "Durum", ""], islerL().map(r => [h`<b>${r.baslik}</b>${r.oncelik === "Yüksek" ? h` <span class="durum iptal">Yüksek öncelik</span>` : ""}${r.aciklama ? h`<small class="metin">${r.aciklama}</small>` : ""}${r.notlar ? h`<small class="metin"><b>Not:</b> ${r.notlar}</small>` : ""}`, adlar(r.personeller), h`<span class="${r.sonTarih && r.sonTarih < Y.bugun() && r.durum !== "Tamamlandı" ? "gecikti" : ""}">${Y.uzun(r.sonTarih)}</span>`, durum(r.durum), duzD("isler", r)]), V.isler.length ? "Seçime uyan iş yok." : "Henüz iş girilmemiş. Bir işi ekleyip sorumlu ve son tarih atadığınızda takvimde de görünür.")}`;
 
-  const izinL = () => V.izinler.filter(r => yilda(r) && (!S.kisi || r.personelId === S.kisi) && (!S.durum || r.durum === S.durum)).sort((a, b) => b.baslangic.localeCompare(a.baslangic));
-  SAYFA.izinler = () => {
-    const yil = S.yil || Y.bugun().slice(0, 4), kul = p => V.izinler.filter(r => r.personelId === p.id && r.durum === "Onaylandı" && r.tur === "Yıllık İzin" && r.baslangic <= yil + "-12-31" && r.bitis >= yil + "-01-01").reduce((t, r) => t + Y.isGunu(r.baslangic < yil ? yil + "-01-01" : r.baslangic, r.bitis > yil + "-12-31" ? yil + "-12-31" : r.bitis, V.tatiller), 0);
-    const kisiler = yonetici() ? M.aktif() : M.aktif().filter(p => p.id === S.ben.personelId);
-    return h`${ust("İzinler", ekleD("izinler", yonetici() ? "İzin ekle" : "İzin talep et"), dugme("csv", "Excel'e aktar"))}
-    <p class="not">${yonetici() ? "İzin türü ve açıklamasını yalnız yöneticiler ve kişinin kendisi görür; diğer personel onaylı izinde sadece tarihleri ve vekili görür." : "Burada yalnız kendi izinleriniz görünür. Onaylanan izinleriniz diğer personele tür belirtilmeden “izinli” olarak gösterilir."}</p>
-    <div class="arac">${yilSec(V.izinler)}${secim("durum", "Durum", S.durum, [["", "Tümü"], ...["Planlandı", "Onay Bekliyor", "Onaylandı", "İptal"].map(x => [x, x])])}${yonetici() ? kisiSec() : ""}</div>
-    ${tablo(["Personel", "Tür", "Tarih", "İş günü", "Vekâlet eden", "İşe dönüş", "Durum", ""], izinL().map(r => [h`<b>${ad(r.personelId)}</b>${r.aciklama ? h`<small class="metin">${r.aciklama}</small>` : ""}`, r.tur, Y.aralik(r.baslangic, r.bitis), Y.sayi(Y.isGunu(r.baslangic, r.bitis, V.tatiller)), ad(r.vekil), Y.uzun(Y.isBasi(r.bitis, V.tatiller)), durum(r.durum), h`<div class="eylemler">${yonetici() && r.durum === "Onay Bekliyor" ? dugme("onayla", "Onayla", { k: "izinler", id: r.id }, "ufak ana") : ""}${duzD("izinler", r)}</div>`]), V.izinler.length ? "Seçime uyan izin yok." : "Henüz izin kaydı yok.")}
-    ${kisiler.length ? h`<section class="kutu dar"><h2>${yil} yılında kullanılan yıllık izin</h2><ul class="liste">${kisiler.map(p => h`<li class="yatay"><span>${p.ad}</span><b>${Y.sayi(kul(p))} iş günü</b></li>`)}</ul></section>` : ""}`;
+  /* İzin, görevlendirme ve denetimler tek listede */
+  const hareketler = () => {
+    const izin = new Set(V.izinler.map(r => r.id));
+    return [
+      ...V.izinler.map(r => ({ r, k: "izinler", kayit: r.tur === "Denetim" ? "Denetim" : "İzin", tur: r.tur, konu: "", durum: M.izinDurum(r), kisiler: [r.personelId], izin: true })),
+      ...M.yokluklar().filter(r => !izin.has(r.id)).map(r => ({ r, k: "yokluk", kayit: r.tur === "Denetim" ? "Denetim" : "İzin", tur: r.tur || "İzinli", konu: "", durum: M.izinDurum(r), kisiler: [r.personelId], izin: true })),
+      ...V.gorevlendirmeler.map(r => ({ r, k: "gorevlendirmeler", kayit: "Görevlendirme", tur: r.tur, konu: r.konu, durum: r.durum, kisiler: [r.personelId] })),
+      ...V.etkinlikler.filter(r => r.tur === "Denetim").map(r => ({ r: { ...r, bitis: r.bitis || r.baslangic }, k: "etkinlikler", kayit: "Denetim", tur: "Denetim", konu: [r.baslik, r.kurulus].filter(Boolean).join(" – "), durum: r.durum, kisiler: r.personeller || [] })),
+    ];
   };
-
-  const gorevL = () => V.gorevlendirmeler.filter(r => yilda(r) && (!S.kisi || r.personelId === S.kisi) && uyar(r.konu, r.yer, ad(r.personelId))).sort((a, b) => b.baslangic.localeCompare(a.baslangic));
-  SAYFA.gorevlendirmeler = () => h`${ust("Görevlendirmeler", ekleD("gorevlendirmeler", "Görevlendirme ekle"), dugme("csv", "Excel'e aktar"))}
-    <div class="arac">${yilSec(V.gorevlendirmeler)}${kisiSec()}${araKutu("Konu veya ülke")}</div>
-    ${tablo(["Personel", "Tür", "Konu", "Yer", "Tarih", "Gün", "Durum", ""], gorevL().map(r => [h`<b>${ad(r.personelId)}</b>`, r.tur, h`${r.konu}${r.aciklama ? h`<small class="metin">${r.aciklama}</small>` : ""}`, r.yer || "–", Y.aralik(r.baslangic, r.bitis), Y.fark(r.baslangic, r.bitis) + 1, durum(r.durum), h`<div class="eylemler">${yonetici() && r.durum === "Onay Bekliyor" ? dugme("onayla", "Onayla", { k: "gorevlendirmeler", id: r.id }, "ufak ana") : ""}${duzD("gorevlendirmeler", r)}</div>`]), V.gorevlendirmeler.length ? "Seçime uyan görevlendirme yok." : "Henüz görevlendirme kaydı yok.")}`;
-
-  const denL = () => V.etkinlikler.filter(r => r.tur === "Denetim" && yilda({ ...r, bitis: r.bitis || r.baslangic }) && (!S.kisi || (r.personeller || []).includes(S.kisi)) && uyar(r.baslik, r.kurulus, r.yer)).sort((a, b) => a.baslangic.localeCompare(b.baslangic));
-  SAYFA.denetimler = () => h`${ust("Denetimler", ekleD("etkinlikler", "Denetim ekle", { tur: "Denetim" }), dugme("csv", "Excel'e aktar"))}
-    <div class="arac">${yilSec(V.etkinlikler)}${kisiSec()}${araKutu("Kuruluş veya yer")}</div>
-    ${tablo(["Denetim", "Kuruluş", "Tarih", "Yer", "Personel", "Durum", ""], denL().map(r => [h`<b>${r.baslik}</b>${r.aciklama ? h`<small class="metin">${r.aciklama}</small>` : ""}`, r.kurulus || "–", Y.aralik(r.baslangic, r.bitis), r.yer || "–", adlar(r.personeller), durum(r.durum), duzD("etkinlikler", r)]), V.etkinlikler.some(r => r.tur === "Denetim") ? "Seçime uyan denetim yok." : "Henüz denetim girilmemiş. Eklenen denetimler takvimde ve ekip üyelerinin çizelgesinde görünür.")}`;
+  const sureMetni = x => x.izin ? `${Y.sayi(Y.isGunu(x.r.baslangic, x.r.bitis, V.tatiller))} iş günü` : `${Y.fark(x.r.baslangic, x.r.bitis) + 1} gün`;
+  /* Konusu denetim olan görevlendirmeler Denetimler süzgecinde de görünür */
+  const secili = x => !S.kayit || x.kayit === S.kayit || (S.kayit === "Denetim" && Y.kucuk(x.konu).includes("denetim"));
+  const harL = () => hareketler().filter(x => secili(x) && yilda(x.r) && (!S.kisi || x.kisiler.includes(S.kisi)) && (!S.durum || x.durum === S.durum) && uyar(adlar(x.kisiler), x.kayit, x.tur, x.konu, x.r.yer, x.r.aciklama)).sort((a, b) => b.r.baslangic.localeCompare(a.r.baslangic));
+  SAYFA.hareketler = () => {
+    const yil = S.yil || Y.bugun().slice(0, 4), hepsi = hareketler(), l = harL();
+    const topla = (p, d) => V.izinler.filter(r => r.personelId === p.id && r.tur === "Yıllık İzin" && M.izinDurum(r) === d && r.baslangic <= yil + "-12-31" && r.bitis >= yil + "-01-01").reduce((t, r) => t + Y.isGunu(r.baslangic < yil ? yil + "-01-01" : r.baslangic, r.bitis > yil + "-12-31" ? yil + "-12-31" : r.bitis, V.tatiller), 0);
+    const kisiler = yonetici() ? M.aktif() : M.aktif().filter(p => p.id === S.ben.personelId);
+    const durumlar = [...new Set(hepsi.filter(secili).map(x => x.durum).filter(Boolean))];
+    return h`${ust("İzin, görev ve denetim", ekleD("izinler", "İzin ekle"), ekleD("gorevlendirmeler", "Görevlendirme ekle"), ekleD("etkinlikler", "Denetim ekle", { tur: "Denetim" }), dugme("csv", "Excel'e aktar"))}
+    <div class="arac"><div class="sekmeler" role="group" aria-label="Kayıt türü">${[["", "Tümü"], ["İzin", "İzinler"], ["Görevlendirme", "Görevlendirmeler"], ["Denetim", "Denetimler"]].map(([v, m]) => h`<button type="button" data-eylem="kayit" data-v="${v}" aria-pressed="${S.kayit === v}">${m}</button>`)}</div>
+    ${yilSec(hepsi.map(x => x.r))}${secim("durum", "Durum", S.durum, [["", "Tümü"], ...durumlar.map(x => [x, x])])}${kisiSec()}${araKutu("Konu, yer veya kişi")}</div>
+    ${tablo(["Personel", "Kayıt", "Konu / tür", "Yer", "Tarih", "Süre", "Durum", ""], l.map(x => [h`<b>${adlar(x.kisiler)}</b>`, h`<span class="kayit"><span class="nokta ${sinif(x.kayit)}"></span>${x.kayit}</span>`,
+      h`${x.konu || x.tur}${x.k === "gorevlendirmeler" ? h`<small>${x.tur}</small>` : ""}${x.r.vekil ? h`<small>Vekil: ${ad(x.r.vekil)}</small>` : ""}${x.r.aciklama ? h`<small class="metin">${x.r.aciklama}</small>` : ""}`,
+      x.r.yer || "–", Y.aralik(x.r.baslangic, x.r.bitis), sureMetni(x), durum(x.durum),
+      h`<div class="eylemler">${yonetici() && x.k === "gorevlendirmeler" && x.durum === "Onay Bekliyor" ? dugme("onayla", "Onayla", { k: x.k, id: x.r.id }, "ufak ana") : ""}${duzD(x.k, x.r)}</div>`]), hepsi.length ? "Seçime uyan kayıt yok." : "Henüz kayıt yok.")}
+    <p class="not">${yonetici() ? "İzin türünü ve açıklamasını yalnız yöneticiler ve kişinin kendisi görür." : "Diğer personelin izin türü ve açıklaması gösterilmez."} Son günü geçen izinler kendiliğinden “Geçti” olur.</p>
+    ${kisiler.length && (!S.kayit || S.kayit === "İzin") ? h`<section class="kutu dar"><h2>${yil} yıllık izinleri</h2><ul class="liste">${kisiler.map(p => { const g = topla(p, "Geçti"), pl = topla(p, "Planlandı"); return h`<li class="yatay"><span>${p.ad}</span><span><b>${Y.sayi(g)} iş günü</b>${pl ? `, ${Y.sayi(pl)} planlı` : ""}</span></li>`; })}</ul></section>` : ""}`;
+  };
 
   const egtL = () => V.egitimler.filter(r => yilda(r) && (!S.kisi || (r.personeller || []).includes(S.kisi)) && uyar(r.ad, r.kisaAd, r.icerik, r.dil)).sort((a, b) => a.baslangic.localeCompare(b.baslangic));
   SAYFA.egitimler = () => h`${ust("HAK Akademi eğitimleri", ekleD("egitimler", "Eğitim ekle"), dugme("csv", "Excel'e aktar"))}
@@ -172,9 +181,7 @@
 
   const CSV = {
     isler: () => [["İş", "Sorumlular", "Son tarih", "Öncelik", "Durum", "Açıklama", "Notlar"], islerL().map(r => [r.baslik, adlar(r.personeller), r.sonTarih, r.oncelik, r.durum, r.aciklama, r.notlar])],
-    izinler: () => [["Personel", "İzin Türü", "Başlangıç", "Bitiş", "İş Günü", "Onay Durumu", "Vekâlet Eden", "İşe Dönüş", "Açıklama"], izinL().map(r => [ad(r.personelId), r.tur, r.baslangic, r.bitis, Y.sayi(Y.isGunu(r.baslangic, r.bitis, V.tatiller)), r.durum, ad(r.vekil), Y.isBasi(r.bitis, V.tatiller), r.aciklama])],
-    gorevlendirmeler: () => [["Personel", "Görev Türü", "Etkinlik / Görev Konusu", "Görev Yeri / Ülke", "Başlangıç", "Bitiş", "Takvim Günü", "Onay Durumu", "Notlar"], gorevL().map(r => [ad(r.personelId), r.tur, r.konu, r.yer, r.baslangic, r.bitis, Y.fark(r.baslangic, r.bitis) + 1, r.durum, r.aciklama])],
-    denetimler: () => [["Denetim", "Kuruluş", "Başlangıç", "Bitiş", "Yer", "Personel", "Durum", "Açıklama"], denL().map(r => [r.baslik, r.kurulus, r.baslangic, r.bitis, r.yer, adlar(r.personeller), r.durum, r.aciklama])],
+    hareketler: () => [["Personel", "Kayıt", "Tür", "Konu", "Yer", "Başlangıç", "Bitiş", "Süre", "Durum", "Vekâlet Eden", "İşe Dönüş", "Açıklama"], harL().map(x => [adlar(x.kisiler), x.kayit, x.tur, x.konu, x.r.yer, x.r.baslangic, x.r.bitis, sureMetni(x), x.durum, x.r.vekil ? ad(x.r.vekil) : "", x.izin ? Y.isBasi(x.r.bitis, V.tatiller) : "", x.r.aciklama])],
     egitimler: () => [["Eğitim", "Başlangıç", "Bitiş", "Dil", "Ücret", "Sorumlular", "Durum", "İçerik"], egtL().map(r => [r.ad, r.baslangic, r.bitis, r.dil, r.ucret, adlar(r.personeller), r.durum, r.icerik])],
     tezler: () => [["Personel", "Tez Konusu", "Danışman", "Durum", "Konu Onay", "Teslim", "Savunma", "Açıklamalar"], V.tezler.map(r => [ad(r.personelId), r.konu, r.danisman, r.durum, r.konuOnay, r.teslim, r.savunma, r.aciklama])],
   };

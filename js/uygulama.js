@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const { h } = Y, V = Depo.veri, $ = s => document.querySelector(s);
-  const MENU = [["ana", "Ana sayfa"], ["takvim", "Takvim"], ["gorevler", "Görev dağılımı"], ["isler", "İş takibi"], ["izinler", "İzinler"], ["gorevlendirmeler", "Görevlendirmeler"], ["denetimler", "Denetimler"], ["egitimler", "Eğitimler"], ["tezler", "Tez takibi"], ["personel", "Personel"], ["yonetim", "Yönetim"]];
+  const MENU = [["ana", "Ana sayfa"], ["takvim", "Takvim"], ["gorevler", "Görev dağılımı"], ["isler", "İş takibi"], ["hareketler", "İzin, görev, denetim"], ["egitimler", "Eğitimler"], ["tezler", "Tez takibi"], ["personel", "Personel"], ["yonetim", "Yönetim"]];
   const koy = (el, x) => { el.innerHTML = String(x); };
   const pencere = $("#pencere");
   let acik = null; // açık form: {k, id, kayit}
@@ -64,7 +64,7 @@
   }
   function form(k, id, ilk = {}) {
     const eski = id && V[k].find(r => r.id === id);
-    const kayit = eski ? { ...eski } : { personelId: S.ben.personelId || "", durum: "", ...(k === "izinler" || k === "gorevlendirmeler" ? { durum: "Onay Bekliyor" } : {}), ...(k === "duyurular" ? { tarih: Y.bugun() } : {}), ...ilk };
+    const kayit = eski ? { ...eski } : { personelId: S.ben.personelId || "", durum: "", ...(k === "gorevlendirmeler" ? { durum: "Onay Bekliyor" } : {}), ...(k === "duyurular" ? { tarih: Y.bugun() } : {}), ...ilk };
     acik = { k, id: id || Y.kimlik(), kayit, yeni: !eski };
     const s = M.SEMA[k];
     ac(h`<form id="form" novalidate>${baslikH(eski ? `${s.ad}: düzenle` : `${s.ad}: yeni`)}<div class="alanlar">${alanlar().map(a => alanH(a, kayit))}</div><div id="uyarilar" aria-live="polite"></div>
@@ -99,7 +99,7 @@
     const y = { ...d, id };
     if (yeni) { if (k === "izinler" || k === "gorevlendirmeler") y.personelId = d.personelId || S.ben.personelId; if (k === "etkinlikler" || k === "isler") y.olusturan = S.ben.uid; }
     const btn = f.querySelector("footer .ana"); btn.disabled = true;
-    const ok = await dene(() => k === "izinler" ? Depo.izinKaydet(yeni ? y : { ...kayit, ...y }, M.yonetici()) : Depo.kaydet(k, y), "Kaydedildi.");
+    const ok = await dene(() => k === "izinler" ? Depo.izinKaydet(yeni ? y : { ...kayit, ...y }) : Depo.kaydet(k, y), "Kaydedildi.");
     btn.disabled = false; if (ok) kapat();
   }
   function detay(k, id) {
@@ -120,11 +120,11 @@
   const EYLEM = {
     kapat, olay: d => detay(d.k, d.id), gun: d => gunPencere(d.g), duzenle: d => form(d.k, d.id),
     ekle: d => form(d.k, null, { ...(d.tur ? { tur: d.tur } : {}), ...(d.g ? { baslangic: d.g, bitis: d.g } : {}) }),
-    async sil() { const { k, id } = acik; if (!confirm("Bu kayıt silinsin mi? Bu işlem geri alınamaz.")) return; if (await dene(() => k === "izinler" ? Depo.izinSil(id, M.yonetici()) : Depo.sil(k, id), "Silindi.")) kapat(); },
-    onayla(d) { const r = V[d.k].find(x => x.id === d.id), y = { ...r, durum: "Onaylandı" }; dene(() => d.k === "izinler" ? Depo.izinKaydet(y, true) : Depo.kaydet(d.k, { id: r.id, durum: "Onaylandı" }), "Onaylandı."); },
+    async sil() { const { k, id } = acik; if (!confirm("Bu kayıt silinsin mi? Bu işlem geri alınamaz.")) return; if (await dene(() => k === "izinler" ? Depo.izinSil(id) : Depo.sil(k, id), "Silindi.")) kapat(); },
+    onayla(d) { dene(() => Depo.kaydet(d.k, { id: d.id, durum: "Onaylandı" }), "Onaylandı."); },
     rapor(d) { const r = V.raporlama.find(x => x.id === d.id); dene(() => Depo.kaydet("raporlama", { id: r.id, durum: r.durum === "Tamamlandı" ? "Bekliyor" : "Tamamlandı" }), "Güncellendi."); },
     ay(d) { S.ay = +d.n ? Y.ayEkle(S.ay + "-01", +d.n).slice(0, 7) : Y.bugun().slice(0, 7); ciz(); },
-    gorunum(d) { S.gorunum = d.v; ciz(); }, sekme(d) { S.sekme = d.s; S.ara = ""; if (S.sayfa === "gorevler") ciz(); },
+    gorunum(d) { S.gorunum = d.v; ciz(); }, kayit(d) { S.kayit = d.v; S.durum = ""; ciz(); }, sekme(d) { S.sekme = d.s; S.ara = ""; if (S.sayfa === "gorevler") ciz(); },
     tur(d) { S.gizli.has(d.t) ? S.gizli.delete(d.t) : S.gizli.add(d.t); ciz(); },
     yazdir: () => print(),
     ics() { const a = S.ay + "-01"; const o = G.suz(M.olaylar(a, Y.ekle(Y.ayEkle(a, 12), -1))); if (!o.length) return mesaj("Aktarılacak kayıt yok.", true); Y.indir("uidb-takvim.ics", Y.ics(o.map(x => ({ ...x, detay: [x.personeller.length ? `Personel: ${M.adlar(x.personeller)}` : "", x.detay].filter(Boolean).join("\n") }))), "text/calendar"); mesaj(`${o.length} kayıt aktarıldı (12 ay).`); },
@@ -172,7 +172,7 @@
     if (Depo.tip !== "yerel") return;
     if (!tumIzin) { tumIzin = Object.getOwnPropertyDescriptor(V, "izinler").value; Object.defineProperty(V, "izinler", { get: () => M.yonetici() || Depo.icYazim ? tumIzin : tumIzin.filter(M.kendi), set: x => { tumIzin = x; }, enumerable: true }); }
   }
-  function yonlendir() { const s = location.hash.slice(1) || "ana"; if (G.SAYFA[s]) { if (s !== S.sayfa) Object.assign(S, { ara: "", durum: "", kisi: "", yil: "" }); S.sayfa = s; } ciz(); scrollTo(0, 0); }
+  function yonlendir() { const e = location.hash.slice(1) || "ana", s = ["izinler", "gorevlendirmeler", "denetimler"].includes(e) ? "hareketler" : e; if (G.SAYFA[s]) { if (s !== S.sayfa) Object.assign(S, { ara: "", durum: "", kisi: "", yil: "", kayit: "" }); S.sayfa = s; } ciz(); scrollTo(0, 0); }
   addEventListener("hashchange", () => S.ben && !S.ben.yetkisiz && yonlendir());
 
   Depo.basla(ben => { S.ben = ben; if (ben && !ben.yetkisiz) { yerelSuz(); yonlendir(); } else ciz(); }, () => { if (S.ben && !S.ben.yetkisiz) ciz(); }, (k, e) => { console.error(k, e); mesaj(`${k}: ${hataMetni(e)}`, true); });

@@ -22,7 +22,6 @@ service cloud.firestore {
     match /ulkeGruplari/{id} { allow read: if uye(); allow write: if yonetici(); }
     match /tezler/{id}       { allow read: if uye(); allow write: if yonetici(); }
     match /tatiller/{id}     { allow read: if uye(); allow write: if yonetici(); }
-    match /yokluk/{id}       { allow read: if uye(); allow write: if yonetici(); }
 
     // Aylık rapor: sorumlusu yalnız durumunu değiştirebilir
     match /raporlama/{id} {
@@ -52,16 +51,20 @@ service cloud.firestore {
       allow delete: if yonetici() || (uye() && resource.data.olusturan == request.auth.uid);
     }
 
-    // İzin: kişi yalnız kendi kaydını görür ve onaylanana dek değiştirir; onay yöneticidedir
+    // İzin: kişi yalnız kendi izinlerini görür ve yönetir
     match /izinler/{id} {
       allow read: if yonetici() || (uye() && benim(resource.data.personelId));
-      allow create: if yonetici() || (uye() && benim(request.resource.data.personelId)
-        && request.resource.data.durum in ['Planlandı', 'Onay Bekliyor']);
-      allow update: if yonetici() || (uye() && benim(resource.data.personelId) && benim(request.resource.data.personelId)
-        && resource.data.durum in ['Planlandı', 'Onay Bekliyor']
-        && request.resource.data.durum in ['Planlandı', 'Onay Bekliyor', 'İptal']);
-      allow delete: if yonetici() || (uye() && benim(resource.data.personelId)
-        && resource.data.durum in ['Planlandı', 'Onay Bekliyor']);
+      allow create: if yonetici() || (uye() && benim(request.resource.data.personelId));
+      allow update: if yonetici() || (uye() && benim(resource.data.personelId) && benim(request.resource.data.personelId));
+      allow delete: if yonetici() || (uye() && benim(resource.data.personelId));
+    }
+
+    // Yokluk: iznin herkese açık özeti (tarih ve vekil); izinle birlikte yazılır
+    match /yokluk/{id} {
+      allow read: if uye();
+      allow create: if yonetici() || (uye() && benim(request.resource.data.personelId));
+      allow update: if yonetici() || (uye() && benim(resource.data.personelId) && benim(request.resource.data.personelId));
+      allow delete: if yonetici() || (uye() && (resource == null || benim(resource.data.personelId)));
     }
 
     // Görevlendirme: herkes görür; onay yöneticidedir

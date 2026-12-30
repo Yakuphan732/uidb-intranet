@@ -37,7 +37,8 @@ Birim içi görev dağılımı, izin, görevlendirme, denetim, eğitim, tez ve t
 |---|---|---|
 | Takvim kaydı, denetim, iş ekleme | Evet; yalnız kendi eklediğini değiştirir | Tümü |
 | Kendine atanan işin durumu ve notu | Evet | Evet |
-| Kendi izin ve görevlendirme talebi | Onaylanana kadar | Tümü, onay dahil |
+| Kendi izinleri (onay yok) | Ekler, değiştirir, siler | Tümü |
+| Kendi görevlendirme talebi | Onaylanana kadar | Tümü, onay dahil |
 | Başkasının izin türü ve açıklaması | Görmez; yalnız "izinli", tarih ve vekil | Görür |
 | Görev dağılımı, eğitim, tez, tatil, duyuru | Okur | Değiştirir |
 

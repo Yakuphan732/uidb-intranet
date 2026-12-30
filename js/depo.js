@@ -8,8 +8,9 @@
   const A = window.UIDB_AYAR.firebase;
   const veri = Object.fromEntries([...HEPSI, "uyeler"].map(k => [k, []]));
 
-  /* Onaylı izinlerin türü/açıklaması gizli kalır; herkes yalnız "yokluk" kaydını görür. */
-  const yoklukKaydi = i => ({ personelId: i.personelId, baslangic: i.baslangic, bitis: i.bitis, vekil: i.vekil || "" });
+  /* İzinlerin türü/açıklaması gizli kalır; herkes yalnız "yokluk" kaydını görür.
+     Denetim kişisel bilgi olmadığından tür olarak yalnız o yazılır. */
+  const yoklukKaydi = i => ({ personelId: i.personelId, baslangic: i.baslangic, bitis: i.bitis, vekil: i.vekil || "", tur: i.tur === "Denetim" ? "Denetim" : "" });
 
   function yerel() {
     const ANAHTAR = "uidb-intranet-v1";
@@ -100,12 +101,8 @@
     kaydet: (k, kayit) => m.yaz([["yaz", k, kayit.id, kayit]]),
     sil: (k, id) => m.yaz([["sil", k, id]]),
     /* İzin + herkese açık yokluk kaydı tek işlemde yazılır. */
-    izinKaydet(kayit, yonetici) {
-      const o = [["yaz", "izinler", kayit.id, kayit]];
-      if (yonetici) o.push(kayit.durum === "Onaylandı" ? ["yaz", "yokluk", kayit.id, yoklukKaydi(kayit)] : ["sil", "yokluk", kayit.id]);
-      return m.yaz(o);
-    },
-    izinSil: (id, yonetici) => m.yaz([["sil", "izinler", id], ...(yonetici ? [["sil", "yokluk", id]] : [])]),
+    izinKaydet: kayit => m.yaz([["yaz", "izinler", kayit.id, kayit], ["yaz", "yokluk", kayit.id, yoklukKaydi(kayit)]]),
+    izinSil: id => m.yaz([["sil", "izinler", id], ["sil", "yokluk", id]]),
     yukle(paket) {
       const o = [];
       for (const k of HEPSI) for (const r of paket[k] || []) if (r && r.id) o.push(["yaz", k, String(r.id), r]);

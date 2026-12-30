@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const { h } = Y, V = Depo.veri;
-  const S = window.S = { ben: null, sayfa: "ana", ay: Y.bugun().slice(0, 7), gorunum: matchMedia("(max-width:760px)").matches ? "liste" : "ay", gizli: new Set(), kisi: "", ara: "", sekme: "alanlar", yil: "", durum: "", benim: false };
+  const S = window.S = { ben: null, sayfa: "ana", ay: Y.bugun().slice(0, 7), gorunum: matchMedia("(max-width:760px)").matches ? "liste" : "ay", gizli: new Set(), kisi: "", ara: "", sekme: "alanlar", yil: "", durum: "", kayit: "" };
 
   const yonetici = () => S.ben?.rol === "yonetici";
   const kisi = id => V.personel.find(p => p.id === id);
@@ -11,7 +11,8 @@
   const sirali = () => [...V.personel].sort((a, b) => (a.sira || 99) - (b.sira || 99));
   const aktif = () => sirali().filter(p => p.durum !== "Pasif");
 
-  const IZIN_DURUM = ["Planlandı", "Onay Bekliyor", "Onaylandı", "İptal"];
+  /* İzin durumu elle girilmez: son günü geçen izin kendiliğinden "Geçti" olur. */
+  const izinDurum = r => r.bitis < Y.bugun() ? "Geçti" : "Planlandı";
   const GOREV_DURUM = ["Planlandı", "Onay Bekliyor", "Onaylandı", "Tamamlandı", "İptal"];
   const BEKLEYEN = ["Planlandı", "Onay Bekliyor"];
   const denetim = d => d.tur === "Denetim";
@@ -31,9 +32,8 @@
       { k: "aciklama", e: "Açıklama", t: "metin" }] },
     izinler: { ad: "İzin", alan: [
       { k: "personelId", e: "Personel", t: "kisi", z: 1, y: 1 },
-      { k: "tur", e: "İzin türü", s: ["Yıllık İzin", "Mazeret İzni", "Sağlık İzni", "Diğer"], z: 1 },
+      { k: "tur", e: "İzin türü", s: ["Yıllık İzin", "Mazeret İzni", "Sağlık İzni", "Denetim", "Diğer"], z: 1 },
       ...TARIH, { k: "vekil", e: "Vekâlet eden", t: "kisi" },
-      { k: "durum", e: "Onay durumu", s: IZIN_DURUM, z: 1, onay: 1 },
       { k: "aciklama", e: "Açıklama", t: "metin" }] },
     gorevlendirmeler: { ad: "Görevlendirme", alan: [
       { k: "personelId", e: "Personel", t: "kisi", z: 1, y: 1 },
@@ -77,7 +77,8 @@
   /* firestore.rules ile aynı mantık: düğmeler yalnız işe yarayacaksa görünür */
   function yetki(is, k, r) {
     if (yonetici()) return true;
-    if (k === "izinler" || k === "gorevlendirmeler") return is === "ekle" ? !!S.ben?.personelId : kendi(r) && BEKLEYEN.includes(r.durum);
+    if (k === "izinler") return is === "ekle" ? !!S.ben?.personelId : kendi(r);
+    if (k === "gorevlendirmeler") return is === "ekle" ? !!S.ben?.personelId : kendi(r) && BEKLEYEN.includes(r.durum);
     if (k === "etkinlikler" || k === "isler") return is === "ekle" || ekleyen(r) || (k === "isler" && is === "duzenle" && atanan(r));
     return false;
   }
@@ -97,6 +98,8 @@
     }
     return o;
   }
+  /* Herkese açık yokluk kayıtları + (eski onay düzeninden kalma) yokluk kaydı olmayan izinler */
+  const yokluklar = () => { const var_ = new Set(V.yokluk.map(y => y.id)); return [...V.yokluk, ...V.izinler.filter(r => !var_.has(r.id)).map(r => ({ id: r.id, personelId: r.personelId, baslangic: r.baslangic, bitis: r.bitis, vekil: r.vekil, tur: r.tur === "Denetim" ? "Denetim" : "" }))]; };
   function olaylar(a, b) {
     const o = [], koy = (tur, baslik, r, k, ek = {}) => {
       const b1 = ek.baslangic || r.baslangic, b2 = ek.bitis || r.bitis || b1;
@@ -106,8 +109,7 @@
     V.etkinlikler.filter(r => r.durum !== "İptal" || r.tur !== "Denetim").forEach(r => tekrarlar(r, a, b).forEach(([x, y]) => koy(r.tur, r.kurulus && r.tur === "Denetim" ? `${r.baslik} – ${r.kurulus}` : r.baslik, r, "etkinlikler", { baslangic: x, bitis: y })));
     V.egitimler.filter(r => r.durum !== "İptal").forEach(r => koy("Eğitim", r.kisaAd || r.ad, r, "egitimler", { detay: r.icerik || "", yer: r.ortam }));
     V.gorevlendirmeler.filter(r => r.durum !== "İptal").forEach(r => koy("Görevlendirme", `${ad(r.personelId)}: ${r.konu}`, r, "gorevlendirmeler", { bekliyor: BEKLEYEN.includes(r.durum) }));
-    V.yokluk.forEach(r => koy("İzin", `${ad(r.personelId)} izinli`, r, "yokluk", { detay: "" }));
-    V.izinler.filter(r => BEKLEYEN.includes(r.durum)).forEach(r => koy("İzin", `${ad(r.personelId)} – izin (${Y.kucuk(r.durum)})`, r, "izinler", { bekliyor: true, detay: "" }));
+    yokluklar().forEach(r => koy(r.tur === "Denetim" ? "Denetim" : "İzin", r.tur === "Denetim" ? `${ad(r.personelId)}: denetim` : `${ad(r.personelId)} izinli`, r, "yokluk", { detay: "" }));
     V.isler.filter(r => r.sonTarih && r.durum !== "Tamamlandı").forEach(r => koy("İş", `Son gün: ${r.baslik}`, r, "isler", { baslangic: r.sonTarih, bitis: r.sonTarih }));
     return o.sort((x, y) => x.baslangic.localeCompare(y.baslangic) || (x.saat || "").localeCompare(y.saat || "") || Y.fark(y.baslangic, y.bitis) - Y.fark(x.baslangic, x.bitis));
   }
@@ -123,7 +125,7 @@
       u.push(["bilgi", `${Y.sayi(n)} iş günü. İşe dönüş: ${Y.uzun(Y.isBasi(b, V.tatiller))}, ${Y.gunAdi(Y.isBasi(b, V.tatiller))}.`]);
       for (const y of new Set([a.slice(0, 4), b.slice(0, 4)])) if (!V.tatiller.some(t => t.baslangic.startsWith(y))) u.push(["uyari", `${y} resmî tatilleri girilmemiş; iş günü sayısından yalnız hafta sonları düşüldü.`]);
       const birim = kisi(d.personelId)?.birim;
-      const ayni = [...new Set(V.yokluk.filter(y => y.id !== d.id && y.personelId !== d.personelId && kisi(y.personelId)?.birim === birim && Y.kesisir(a, b, y.baslangic, y.bitis)).map(y => ad(y.personelId)))];
+      const ayni = [...new Set(yokluklar().filter(y => y.tur !== "Denetim" && y.id !== d.id && y.personelId !== d.personelId && kisi(y.personelId)?.birim === birim && Y.kesisir(a, b, y.baslangic, y.bitis)).map(y => ad(y.personelId)))];
       if (ayni.length) u.push(["uyari", `Aynı birimden izinli: ${ayni.join(", ")}.`]);
       cakisma(d.vekil, a, b, d.id).forEach(o => u.push(["uyari", `Vekil ${ad(d.vekil)} müsait değil: ${o.baslik} (${Y.aralik(o.baslangic, o.bitis)}).`]));
       if (d.vekil && d.vekil === d.personelId) u.push(["hata", "Kişi kendisine vekâlet edemez."]);
@@ -134,5 +136,5 @@
     return u;
   }
 
-  window.M = { SEMA, TURLER, BEKLEYEN, sinif, yonetici, kisi, ad, adlar, sirali, aktif, yetki, atanan, yalnizDurum, olaylar, uyarilar, kendi };
+  window.M = { SEMA, TURLER, BEKLEYEN, sinif, yonetici, kisi, ad, adlar, sirali, aktif, yetki, atanan, yalnizDurum, olaylar, uyarilar, kendi, izinDurum, yokluklar };
 })();
