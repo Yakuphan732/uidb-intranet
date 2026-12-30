@@ -109,6 +109,11 @@
     sil: (k, id) => m.yaz([["sil", k, id]]),
     /* İzin + herkese açık yokluk kaydı tek işlemde yazılır. */
     izinKaydet: kayit => m.yaz([["yaz", "izinler", kayit.id, kayit], ["yaz", "yokluk", kayit.id, yoklukKaydi(kayit)]]),
+    /* Kayıt türü değişince yenisi yazılır, eskisi silinir (tek işlem: ya hepsi ya hiçbiri). */
+    donustur(eskiK, eskiId, yeniK, kayitlar) {
+      const sil = [["sil", eskiK, eskiId], ...(eskiK === "izinler" ? [["sil", "yokluk", eskiId]] : [])];
+      return m.yaz([...sil, ...kayitlar.flatMap(r => [["yaz", yeniK, r.id, r], ...(yeniK === "izinler" ? [["yaz", "yokluk", r.id, yoklukKaydi(r)]] : [])])]);
+    },
     izinSil: id => m.yaz([["sil", "izinler", id], ["sil", "yokluk", id]]),
     yukle(paket) {
       const o = [];

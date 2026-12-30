@@ -67,10 +67,25 @@
     const eski = id && V[k].find(r => r.id === id);
     const kayit = eski ? { ...eski } : { personelId: S.ben.personelId || "", durum: "", ...(k === "gorevlendirmeler" ? { durum: "Onay Bekliyor" } : {}), ...(k === "duyurular" ? { tarih: Y.bugun() } : {}), ...ilk };
     acik = { k, id: id || Y.kimlik(), kayit, yeni: !eski };
-    const s = M.SEMA[k];
-    ac(h`<form id="form" novalidate>${baslikH(eski ? `${s.ad}: düzenle` : `${s.ad}: yeni`)}<div class="alanlar">${alanlar().map(a => alanH(a, kayit))}</div><div id="uyarilar" aria-live="polite"></div>
+    formCiz(eski);
+  }
+  function formCiz(eski) {
+    const { k, kayit, kaynak, diger } = acik, s = M.SEMA[k];
+    const turSec = (eski || kaynak) && M.yonetici() && M.KAYIT[k] && (k !== "etkinlikler" || kayit.tur === "Denetim");
+    ac(h`<form id="form" novalidate>${baslikH(eski || kaynak ? `${s.ad}: düzenle` : `${s.ad}: yeni`)}<div class="alanlar">${turSec ? h`<label>Kayıt türü<select id="kayit-turu">${Object.entries(M.KAYIT).map(([v, m]) => h`<option value="${v}" ${v === k ? new Y.Ham("selected") : ""}>${m}</option>`)}</select></label>` : ""}${alanlar().map(a => alanH(a, kayit))}</div>${diger?.length ? h`<p class="not">Kaydederken ${M.adlar(diger)} için de ayrı birer kayıt açılır.</p>` : ""}<div id="uyarilar" aria-live="polite"></div>
       <footer>${eski && M.yetki("sil", k, eski) && !M.yalnizDurum(k, eski) ? G.dugme("sil", "Sil", {}, "tehlike") : ""}<span></span>${G.dugme("kapat", "Vazgeç")}<button class="dugme ana">Kaydet</button></footer></form>`);
     formYenile();
+  }
+  function turDegistir(k) {
+    const ilk = acik.kaynak || { k: acik.k, id: acik.id, kayit: acik.kayit };
+    const simdi = { ...acik.kayit, ...formOku(), id: acik.id };
+    if (k === ilk.k) { // vazgeçildi: özgün kayda dön
+      acik = { k, id: ilk.id, kayit: ilk.kayit, yeni: false }; return formCiz(ilk.kayit);
+    }
+    // hep özgün kayıttan çevrilir; ara geçişlerde bilgi kaybolmaz
+    const { kayit, digerKisiler } = M.cevir(ilk.k, acik.kaynak ? ilk.kayit : simdi, k);
+    acik = { k, id: ilk.id, kayit: { ...kayit, id: ilk.id }, yeni: true, kaynak: acik.kaynak ? ilk : { ...ilk, kayit: simdi }, diger: digerKisiler };
+    formCiz(null);
   }
   function formOku() {
     const f = $("#form"), d = {};
@@ -92,7 +107,7 @@
     koy($("#uyarilar"), h`${M.uyarilar(acik.k, d).map(([t, m]) => h`<p class="${t}">${m}</p>`)}`);
   }
   async function formKaydet(f) {
-    const { k, id, kayit, yeni } = acik, d = formOku(), tam = { ...kayit, ...d, id };
+    const { k, id, kayit, yeni, kaynak, diger } = acik, d = formOku(), tam = { ...kayit, ...d, id };
     const eksik = alanlar().find(a => (a.z || a.zorunluysa?.(tam)) && !(a.goster && !a.goster(tam)) && !d[a.k]);
     if (eksik) { mesaj(`“${eksik.e}” alanını doldurun.`, true); f.elements[eksik.k]?.focus?.(); return; }
     const h1 = M.uyarilar(k, tam).find(u => u[0] === "hata"); if (h1) return mesaj(h1[1], true);
@@ -100,7 +115,8 @@
     const y = { ...d, id };
     if (yeni) { if (k === "izinler" || k === "gorevlendirmeler") y.personelId = d.personelId || S.ben.personelId; if (k === "etkinlikler" || k === "isler") y.olusturan = S.ben.uid; }
     const btn = f.querySelector("footer .ana"); btn.disabled = true;
-    const ok = await dene(() => k === "izinler" ? Depo.izinKaydet(yeni ? y : { ...kayit, ...y }) : Depo.kaydet(k, y), "Kaydedildi.");
+    const ok = await dene(() => kaynak ? Depo.donustur(kaynak.k, kaynak.id, k, [{ ...kayit, ...y }, ...(diger || []).map(p => ({ ...kayit, ...y, id: Y.kimlik(), personelId: p }))])
+      : k === "izinler" ? Depo.izinKaydet(yeni ? y : { ...kayit, ...y }) : Depo.kaydet(k, y), "Kaydedildi.");
     btn.disabled = false; if (ok) kapat();
   }
   function detay(k, id) {
@@ -146,11 +162,12 @@
   });
   document.addEventListener("input", e => {
     if (e.target.matches("[data-ara]")) { S.ara = e.target.value; ciz(); }
-    else if (e.target.closest("#form")) formYenile(e.target.name);
+    else if (e.target.id !== "kayit-turu" && e.target.closest("#form")) formYenile(e.target.name);
   });
   document.addEventListener("change", async e => {
     const t = e.target;
     if (t.dataset.sec) { S[t.dataset.sec] = t.value; ciz(); }
+    if (t.id === "kayit-turu") return turDegistir(t.value);
     if (t.id === "rol") { S.ben = t.value ? { uid: "yerel-" + t.value, rol: "personel", personelId: t.value } : { uid: "yerel", rol: "yonetici", personelId: "" }; S.kisi = S.durum = ""; yerelSuz(); ciz(); }
     if (t.id === "dosya" && t.files[0]) {
       let p; try { p = JSON.parse(await t.files[0].text()); } catch { p = null; }

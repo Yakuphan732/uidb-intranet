@@ -136,5 +136,23 @@
     return u;
   }
 
-  window.M = { SEMA, TURLER, BEKLEYEN, sinif, yonetici, kisi, ad, adlar, sirali, aktif, yetki, atanan, yalnizDurum, olaylar, uyarilar, kendi, izinDurum, yokluklar };
+  /* İzin / görevlendirme / denetim arasında dönüştürme; yeni türde alanı olmayan bilgi açıklamaya yazılır */
+  const KAYIT = { izinler: "İzin", gorevlendirmeler: "Görevlendirme", etkinlikler: "Denetim" };
+  function cevir(eskiK, r, k) {
+    const kisiler = eskiK === "etkinlikler" ? r.personeller || [] : [r.personelId].filter(Boolean);
+    const konu = eskiK === "etkinlikler" ? [r.baslik, r.kurulus].filter(Boolean).join(" – ") : r.konu || "";
+    const d = eskiK === "izinler" ? (izinDurum(r) === "Geçti" ? "Tamamlandı" : "Planlandı") : r.durum || "Planlandı";
+    const ek = [
+      k === "izinler" && konu, k === "izinler" && r.yer,
+      eskiK === "gorevlendirmeler" && r.tur === "Yurt Dışı" && "Yurt dışı görev",
+      eskiK === "izinler" && r.vekil && `Vekâlet eden: ${ad(r.vekil)}`,
+      eskiK === "etkinlikler" && r.saat && `Saat: ${r.saat}`, r.aciklama].filter(Boolean);
+    const y = { baslangic: r.baslangic, bitis: r.bitis || r.baslangic, aciklama: ek.join("\n") };
+    if (k === "izinler") Object.assign(y, { personelId: kisiler[0] || "", tur: "Yıllık İzin", vekil: "" });
+    if (k === "gorevlendirmeler") Object.assign(y, { personelId: kisiler[0] || "", tur: "Yurt İçi", konu, yer: r.yer || "", durum: d === "Kesinleşti" ? "Onaylandı" : d });
+    if (k === "etkinlikler") Object.assign(y, { tur: "Denetim", baslik: konu || "Denetim", kurulus: "", yer: r.yer || "", saat: "", personeller: kisiler, tekrar: "Yok", tekrarBitis: "", durum: { "Onaylandı": "Kesinleşti", "Onay Bekliyor": "Planlandı" }[d] || d });
+    return { kayit: y, digerKisiler: k === "etkinlikler" ? [] : kisiler.slice(1) };
+  }
+
+  window.M = { KAYIT, cevir, SEMA, TURLER, BEKLEYEN, sinif, yonetici, kisi, ad, adlar, sirali, aktif, yetki, atanan, yalnizDurum, olaylar, uyarilar, kendi, izinDurum, yokluklar };
 })();
