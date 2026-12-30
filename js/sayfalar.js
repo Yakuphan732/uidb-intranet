@@ -152,7 +152,7 @@
       h`${x.konu || x.tur}${x.k === "gorevlendirmeler" ? h`<small>${x.tur}</small>` : ""}${x.r.vekil ? h`<small>Vekil: ${ad(x.r.vekil)}</small>` : ""}${x.r.aciklama ? h`<small class="metin">${x.r.aciklama}</small>` : ""}`,
       x.r.yer || "–", Y.aralik(x.r.baslangic, x.r.bitis), sureMetni(x), durum(x.durum),
       h`<div class="eylemler">${yonetici() && x.k === "gorevlendirmeler" && x.durum === "Onay Bekliyor" ? dugme("onayla", "Onayla", { k: x.k, id: x.r.id }, "ufak ana") : ""}${duzD(x.k, x.r)}</div>`]), hepsi.length ? "Seçime uyan kayıt yok." : "Henüz kayıt yok.")}
-    <p class="not">${yonetici() ? "İzin türünü ve açıklamasını yalnız yöneticiler ve kişinin kendisi görür." : "Diğer personelin izin türü ve açıklaması gösterilmez."} Son günü geçen izinler kendiliğinden “Geçti” olur.</p>
+    <p class="not">İzin türü ve açıklaması dahil bu listeyi siteye giren herkes görür. Son günü geçen izinler kendiliğinden “Geçti” olur.</p>
     ${kisiler.length && (!S.kayit || S.kayit === "İzin") ? h`<section class="kutu dar"><h2>${yil} yıllık izinleri</h2><ul class="liste">${kisiler.map(p => { const g = topla(p, "Geçti"), pl = topla(p, "Planlandı"); return h`<li class="yatay"><span>${p.ad}</span><span><b>${Y.sayi(g)} iş günü</b>${pl ? `, ${Y.sayi(pl)} planlı` : ""}</span></li>`; })}</ul></section>` : ""}`;
   };
 
@@ -171,10 +171,14 @@
       return [h`<b>${p.ad}</b><small>${p.unvan}</small>`, p.birim, p.durum === "Pasif" ? durum("Pasif") : o ? h`<span class="nokta ${sinif(o.tur)}"></span> ${o.tur}, ${Y.uzun(o.bitis)} gününe dek` : "Kayıt yok", h`${p.eposta ? h`<a href="mailto:${p.eposta}">${p.eposta}</a>` : "–"}${p.telefon ? h`<small>${p.telefon}</small>` : ""}`, duzD("personel", p)];
     }), "Personel kaydı yok.")}`;
 
+  const ortakGiris = () => {
+    const o = UIDB_AYAR.ortakEposta, ben = S.ben.eposta === o, var_ = V.uyeler.some(u => u.eposta === o), diger = V.uyeler.filter(u => u.eposta !== o);
+    return h`<p>${var_ ? "Tüm personel aynı şifreyle girer ve bütün kayıtları düzenleyebilir." : "Ortak hesap henüz yok. Bir şifre belirleyin; tüm personel siteye yalnız bu şifreyle girecek."}</p>
+    ${var_ ? ben ? dugme("sifre-form", "Şifreyi değiştir", { is: "degistir" }) : "" : dugme("sifre-form", "Ortak şifreyi belirle", { is: "olustur" }, "ana")}
+    ${diger.length ? h`<h3 class="ara-baslik">Yedek yönetici hesapları</h3><p class="not">Ortak şifre unutulursa bu e-posta hesaplarıyla girilir.</p>${tablo(["E-posta", ""], diger.map(u => [u.eposta, u.id === S.ben.uid ? "Siz" : dugme("uye-sil", "Erişimi kaldır", { id: u.id }, "ufak tehlike")]), "")}` : ""}`;
+  };
   SAYFA.yonetim = () => !yonetici() ? bos("Bu sayfa yöneticilere açıktır.") : h`${ust("Yönetim")}
-    <section class="kutu"><div class="baslik"><h2>Kullanıcılar</h2>${Depo.tip === "bulut" ? dugme("uye-ekle", "Kullanıcı ekle", {}, "ana") : ""}</div>
-    ${Depo.tip === "yerel" ? h`<p>Site şu an yerel modda: girilenler yalnız bu tarayıcıda durur. Personelin ortak kullanımı için README.md dosyasındaki Firebase adımlarını tamamlayıp js/ayar.js dosyasını doldurun.</p>`
-      : tablo(["E-posta", "Personel", "Yetki", ""], V.uyeler.map(u => [u.eposta, ad(u.personelId), u.rol === "yonetici" ? "Yönetici" : "Personel", u.id === S.ben.uid ? "Siz" : h`<div class="eylemler">${dugme("uye-rol", u.rol === "yonetici" ? "Personel yap" : "Yönetici yap", { id: u.id }, "ufak")}${dugme("uye-sil", "Erişimi kaldır", { id: u.id }, "ufak tehlike")}</div>`]), "Kullanıcı yok.")}</section>
+    <section class="kutu"><h2>Ortak giriş</h2>${Depo.tip === "yerel" ? h`<p>Site şu an yerel modda: girilenler yalnız bu tarayıcıda durur. Ortak kullanım için README.md dosyasındaki Firebase adımlarını tamamlayıp js/ayar.js dosyasını doldurun.</p>` : ortakGiris()}</section>
     <section class="kutu"><div class="baslik"><h2>Resmî tatiller</h2>${ekleD("tatiller", "Tatil ekle")}</div><p class="not">İzin günleri bu listeye göre hesaplanır. Her yıl için tatilleri ekleyin.</p>
     ${tablo(["Tatil", "Tarih", "Süre", ""], [...V.tatiller].sort((a, b) => a.baslangic.localeCompare(b.baslangic)).map(t => [t.ad, Y.aralik(t.baslangic, t.bitis), t.yarimGun ? "Yarım gün" : `${Y.fark(t.baslangic, t.bitis) + 1} gün`, duzD("tatiller", t)]), "Tatil girilmemiş.")}</section>
     <section class="kutu"><h2>Veri yükleme ve yedek</h2><p class="not">Yüklenen dosyadaki kayıtlar aynı kimlikli mevcut kayıtların üzerine yazılır; dosyada olmayan kayıtlar silinmez. Yedek dosyası kişisel veri içerir, GitHub deposuna koymayın.</p><div class="eylemler">${dugme("yukle", "Dosyadan yükle", {}, "ana")}${dugme("yedek", "Yedek indir")}</div></section>`;

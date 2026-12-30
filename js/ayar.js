@@ -9,6 +9,9 @@
 window.UIDB_AYAR = {
   kurum: "Helal Akreditasyon Kurumu",
   birim: "Uluslararası İlişkiler Dairesi Başkanlığı",
+  /* Herkesin kullandığı tek hesap. Gerçek bir posta kutusu değildir;
+     giriş ekranında yalnız şifre sorulur. Şifreyi bu dosyaya YAZMAYIN. */
+  ortakEposta: "ortak@intra-c8db0.firebaseapp.com",
   firebase: {
     apiKey: "AIzaSyCCJRBTdPXT6jtR2MIQF__lHq1Ah6zIJPM",
     authDomain: "intra-c8db0.firebaseapp.com",

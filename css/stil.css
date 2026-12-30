@@ -106,3 +106,5 @@ fieldset{border:0;padding:0;margin:0}legend{font-size:14px;font-weight:500;paddi
 @media(max-width:760px){.sekmeler{max-width:100%;overflow-x:auto}.sekmeler button{padding:0 10px;font-size:14px}}
 .kayit{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
 @media(min-width:761px){.tablo-kap td[data-b="Süre"]{white-space:nowrap}.tablo-kap td,.tablo-kap th{padding-left:10px;padding-right:10px}}
+.ara-baslik{margin-top:20px}
+#mesaj{inset:auto auto 24px 50%;margin:0;border:0}

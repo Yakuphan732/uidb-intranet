@@ -29,23 +29,16 @@ Birim içi görev dağılımı, izin, görevlendirme, denetim, eğitim, tez ve t
 
 ### 5. Veri ve kullanıcılar
 1. Siteye girin, **Yönetim → Dosyadan yükle** ile `baslangic-verisi.json` dosyasını yükleyin (yalnız bir kez; yeniden yüklemek aynı kayıtlardaki değişiklikleri ezer).
-2. **Yönetim → Kullanıcı ekle** ile her personelin e-postasını, personel kaydını ve yetkisini girin. Kişiye şifresini belirlemesi için e-posta gider.
+2. **Yönetim → Ortak şifreyi belirle** ile tüm personelin kullanacağı şifreyi oluşturun. Başka projede kullanıyorsanız önce `js/ayar.js` içindeki `ortakEposta` alan adını kendi projenizinkiyle değiştirin.
 
-## Yetkiler
-
-| | Personel | Yönetici |
-|---|---|---|
-| Takvim kaydı, denetim, iş ekleme | Evet; yalnız kendi eklediğini değiştirir | Tümü |
-| Kendine atanan işin durumu ve notu | Evet | Evet |
-| Kendi izinleri (onay yok) | Ekler, değiştirir, siler | Tümü |
-| Kendi görevlendirme talebi | Onaylanana kadar | Tümü, onay dahil |
-| Başkasının izin türü ve açıklaması | Görmez; yalnız "izinli", tarih ve vekil | Görür |
-| Görev dağılımı, eğitim, tez, tatil, duyuru | Okur | Değiştirir |
+## Giriş ve yetki
+Tüm personel tek ortak şifreyle girer; bu hesap yöneticidir, her kaydı görür ve değiştirir. Kaydı kimin değiştirdiği izlenmez. İlk kurulumdaki e-postalı hesap yedektir (giriş ekranı → *Yedek yönetici girişi*).
 
 ## Bakım
 - Her yılın resmî tatillerini **Yönetim** sayfasına ekleyin; izin günü hesabı bu listeyi kullanır.
 - Ayda bir **Yedek indir** ile yedek alın ve kurum içi güvenli bir yerde tutun.
-- Ayrılan personel için **Erişimi kaldır** yeterlidir; aynı e-posta yeniden eklenecekse önce Firebase → Authentication'dan eski hesabı silin.
+- Bir personel ayrıldığında ortak şifreyi **Yönetim → Şifreyi değiştir** ile değiştirin.
+- Ortak şifre unutulursa: Firebase → Authentication → Users listesinden `ortak@…` hesabını silin, yedek hesapla girip şifreyi yeniden belirleyin.
 
 ## Dosyalar
 `js/ayar.js` ayarlar · `js/sema.js` form alanları ve seçenekler · `js/sayfalar.js` sayfalar · `js/uygulama.js` etkileşim · `js/depo.js` veri katmanı · `css/stil.css` görünüm · `firestore.rules` erişim kuralları · `vendor/` Firebase JS SDK 13.5.1 (Apache-2.0) · `fonts/` IBM Plex Sans (OFL)

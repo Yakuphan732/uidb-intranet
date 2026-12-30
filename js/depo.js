@@ -82,15 +82,22 @@
       giris: (e, p) => auth.signInWithEmailAndPassword(e, p),
       sifreUnuttum: e => auth.sendPasswordResetEmail(e),
       cikis: () => auth.signOut(),
-      /* İkinci bir Firebase örneği kullanılır; böylece yöneticinin oturumu kapanmaz. */
-      async uyeEkle(eposta, rol, personelId) {
-        const ikinci = firebase.initializeApp(A, "uye-" + Date.now());
+      /* İkinci bir Firebase örneği kullanılır; böylece açık oturum kapanmaz. */
+      async ortakOlustur(sifre) {
+        const eposta = window.UIDB_AYAR.ortakEposta, ikinci = firebase.initializeApp(A, "ortak-" + Date.now());
         try {
           await ikinci.auth().setPersistence("none");
-          const { user } = await ikinci.auth().createUserWithEmailAndPassword(eposta, Y.kimlik() + "aA1!");
-          await db.collection("uyeler").doc(user.uid).set({ eposta, rol, personelId });
-          await auth.sendPasswordResetEmail(eposta);
+          const { user } = await ikinci.auth().createUserWithEmailAndPassword(eposta, sifre);
+          const b = db.batch(); // hesap silinip yeniden açıldıysa eski üyelik kaydı kalkar
+          veri.uyeler.filter(u => u.eposta === eposta && u.id !== user.uid).forEach(u => b.delete(db.collection("uyeler").doc(u.id)));
+          b.set(db.collection("uyeler").doc(user.uid), { eposta, rol: "yonetici", personelId: "" });
+          await b.commit();
         } finally { await ikinci.delete(); }
+      },
+      async sifreDegistir(eski, yeni) {
+        const u = auth.currentUser;
+        await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, eski));
+        await u.updatePassword(yeni);
       },
     };
   }

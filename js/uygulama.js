@@ -9,9 +9,10 @@
 
   function mesaj(m, hata) {
     const d = $("#mesaj"); d.textContent = m; d.className = hata ? "hata acik" : "acik";
+    if (d.showPopover) { if (d.matches(":popover-open")) d.hidePopover(); d.showPopover(); } // açık pencerenin de üstünde görünsün
     clearTimeout(mesaj.z); mesaj.z = setTimeout(() => d.className = "", hata ? 8000 : 3500);
   }
-  const HATA = { "permission-denied": "Bu işlem için yetkiniz yok.", "auth/invalid-credential": "E-posta veya şifre hatalı.", "auth/wrong-password": "E-posta veya şifre hatalı.", "auth/user-not-found": "E-posta veya şifre hatalı.", "auth/invalid-email": "E-posta adresi geçersiz.", "auth/too-many-requests": "Çok fazla deneme yapıldı. Bir süre sonra yeniden deneyin.", "auth/network-request-failed": "Bağlantı kurulamadı.", "auth/email-already-in-use": "Bu e-posta için zaten bir hesap var. Firebase konsolundan silip yeniden ekleyin.", "unavailable": "Sunucuya ulaşılamıyor. İnternet bağlantınızı kontrol edin." };
+  const HATA = { "permission-denied": "Bu işlem için yetkiniz yok.", "auth/invalid-credential": "E-posta veya şifre hatalı.", "auth/wrong-password": "E-posta veya şifre hatalı.", "auth/user-not-found": "E-posta veya şifre hatalı.", "auth/invalid-email": "E-posta adresi geçersiz.", "auth/too-many-requests": "Çok fazla deneme yapıldı. Bir süre sonra yeniden deneyin.", "auth/weak-password": "Şifre çok zayıf.", "auth/network-request-failed": "Bağlantı kurulamadı.", "auth/email-already-in-use": "Ortak hesap zaten var. Şifresi unutulduysa Firebase konsolundan silip yeniden oluşturun.", "unavailable": "Sunucuya ulaşılamıyor. İnternet bağlantınızı kontrol edin." };
   const hataMetni = e => HATA[e?.code] || `İşlem tamamlanamadı (${e?.code || e?.message || "bilinmeyen hata"}).`;
   async function dene(is, tamam) { try { await is(); if (tamam) mesaj(tamam); return true; } catch (e) { console.error(e); mesaj(hataMetni(e), true); return false; } }
 
@@ -24,7 +25,7 @@
     koy($("#menu"), h`${MENU.filter(([s]) => s !== "yonetim" || M.yonetici()).map(([s, m]) => h`<a href="#${s}" ${s === S.sayfa ? new Y.Ham('aria-current="page"') : ""}>${m}</a>`)}`);
     koy($("#hesap"), Depo.tip === "yerel"
       ? h`<label>Görüntüleyen<select id="rol"><option value="">Yönetici</option>${M.aktif().map(p => h`<option value="${p.id}" ${b.rol !== "yonetici" && b.personelId === p.id ? new Y.Ham("selected") : ""}>${p.ad}</option>`)}</select></label>`
-      : h`<span>${M.kisi(b.personelId)?.ad || b.eposta}<small>${b.rol === "yonetici" ? "Yönetici" : "Personel"}</small></span><button type="button" class="dugme ufak" data-eylem="cikis">Çıkış</button>`);
+      : h`<span>${b.eposta === UIDB_AYAR.ortakEposta ? "Ortak hesap" : M.kisi(b.personelId)?.ad || b.eposta}<small>${b.rol === "yonetici" ? "Yönetici" : "Personel"}</small></span><button type="button" class="dugme ufak" data-eylem="cikis">Çıkış</button>`);
     $("#yerel-not").hidden = Depo.tip !== "yerel";
     const o = document.activeElement, id = o?.id && $("#icerik").contains(o) ? o.id : null, sec = id && "selectionStart" in o ? o.selectionStart : null;
     koy($("#icerik"), G.SAYFA[S.sayfa]());
@@ -37,7 +38,7 @@
     const b = S.ben;
     koy($("#giris"), b?.yetkisiz
       ? h`<h1>Erişim bekleniyor</h1><p>${b.eposta} hesabı ${b.hata ? "doğrulanamadı" : "henüz yetkilendirilmemiş"}. ${b.hata ? "Bağlantınızı kontrol edip sayfayı yenileyin." : "Yöneticinizden kullanıcı eklemesini isteyin."}</p><button type="button" class="dugme" data-eylem="cikis">Çıkış yap</button>`
-      : h`<p class="kurum">${UIDB_AYAR.kurum}</p><h1>${UIDB_AYAR.birim}</h1><form id="giris-form"><label>E-posta<input type="email" name="eposta" autocomplete="username" required></label><label>Şifre<input type="password" name="sifre" autocomplete="current-password" required></label><button class="dugme ana">Giriş yap</button><button type="button" class="baglanti" data-eylem="sifre">Şifremi unuttum veya ilk kez giriyorum</button></form>`);
+      : h`<p class="kurum">${UIDB_AYAR.kurum}</p><h1>${UIDB_AYAR.birim}</h1><form id="giris-form">${S.epostali ? h`<label>E-posta<input type="email" name="eposta" autocomplete="username" required></label>` : h`<input type="hidden" name="eposta" value="${UIDB_AYAR.ortakEposta}">`}<label>Şifre<input type="password" name="sifre" autocomplete="current-password" required></label><button class="dugme ana">Giriş yap</button>${S.epostali ? h`<button type="button" class="baglanti" data-eylem="sifre">Şifremi unuttum</button>` : ""}<button type="button" class="baglanti" data-eylem="giris-tur">${S.epostali ? "Ortak şifreyle gir" : "Yedek yönetici girişi"}</button></form>`);
   }
 
   /* ---- Pencereler ---- */
@@ -134,8 +135,8 @@
     menu() { document.body.classList.toggle("menu-acik"); },
     cikis: () => Depo.cikis(),
     async sifre() { const e = $("#giris-form").elements.eposta; if (!e.value || !e.checkValidity()) { e.focus(); return mesaj("Önce e-posta adresinizi yazın.", true); } dene(() => Depo.sifreUnuttum(e.value), "Hesabınız varsa şifre belirleme bağlantısı e-postanıza gönderildi."); },
-    "uye-ekle"() { ac(h`<form id="uye-form">${baslikH("Kullanıcı ekle")}<div class="alanlar"><label>E-posta<input type="email" name="eposta" required></label><label>Personel kaydı<select name="personelId"><option value="">Seçin</option>${M.aktif().map(p => h`<option value="${p.id}">${p.ad}</option>`)}</select></label><label>Yetki<select name="rol"><option value="personel">Personel</option><option value="yonetici">Yönetici</option></select></label></div><p class="not">Kişiye şifresini belirlemesi için bir e-posta gönderilir.</p><footer><span></span>${G.dugme("kapat", "Vazgeç")}<button class="dugme ana">Ekle</button></footer></form>`); },
-    "uye-rol"(d) { const u = V.uyeler.find(x => x.id === d.id); dene(() => Depo.kaydet("uyeler", { id: u.id, rol: u.rol === "yonetici" ? "personel" : "yonetici" }), "Yetki değiştirildi."); },
+    "giris-tur"() { S.epostali = !S.epostali; girisCiz(); $("#giris-form input:not([type=hidden])").focus(); },
+    "sifre-form"(d) { ac(h`<form id="sifre-form" data-is="${d.is}">${baslikH(d.is === "olustur" ? "Ortak şifreyi belirle" : "Ortak şifreyi değiştir")}<div class="alanlar">${d.is === "degistir" ? h`<label>Şimdiki şifre<input type="password" name="eski" autocomplete="current-password" required></label>` : ""}<label>Yeni şifre (en az 12 karakter)<input type="password" name="yeni" autocomplete="new-password" minlength="12" required></label><label>Yeni şifre, yeniden<input type="password" name="tekrar" autocomplete="new-password" required></label></div><p class="not">Site internete açık olduğu için tahmin edilmesi zor bir şifre seçin; kurum adı ve yıl gibi bilgiler kullanmayın.${d.is === "degistir" ? " Yeni şifreyi tüm personele iletmeniz gerekir." : ""}</p><footer><span></span>${G.dugme("kapat", "Vazgeç")}<button class="dugme ana">Kaydet</button></footer></form>`); },
     "uye-sil"(d) { const u = V.uyeler.find(x => x.id === d.id); if (confirm(`${u.eposta} adresinin erişimi kaldırılsın mı?`)) dene(() => Depo.sil("uyeler", u.id), "Erişim kaldırıldı."); },
   };
   document.addEventListener("click", e => {
@@ -163,7 +164,13 @@
     e.preventDefault(); const f = e.target;
     if (f.id === "form") formKaydet(f);
     if (f.id === "giris-form") dene(() => Depo.giris(f.elements.eposta.value.trim(), f.elements.sifre.value));
-    if (f.id === "uye-form") { const b = f.querySelector("footer .ana"); b.disabled = true; dene(() => Depo.uyeEkle(f.elements.eposta.value.trim(), f.elements.rol.value, f.elements.personelId.value), "Kullanıcı eklendi, şifre bağlantısı gönderildi.").then(ok => { b.disabled = false; if (ok) kapat(); }); }
+    if (f.id === "sifre-form") {
+      const { eski, yeni, tekrar } = f.elements, b = f.querySelector("footer .ana");
+      if (yeni.value.length < 12) return mesaj("Şifre en az 12 karakter olmalı.", true);
+      if (yeni.value !== tekrar.value) return mesaj("İki şifre aynı değil.", true);
+      b.disabled = true;
+      dene(() => f.dataset.is === "olustur" ? Depo.ortakOlustur(yeni.value) : Depo.sifreDegistir(eski.value, yeni.value), "Ortak şifre kaydedildi.").then(ok => { b.disabled = false; if (ok) kapat(); });
+    }
   });
 
   /* Yerel modda personel görünümü: buluttaki okuma kuralını taklit eder */
