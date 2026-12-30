@@ -1,0 +1,6 @@
+# Kişisel veri: depoya girmemeli
+veri/
+*.json
+*.xlsx
+*.docx
+onizleme.html

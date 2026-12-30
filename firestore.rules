@@ -1,0 +1,79 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Üyelik yalnızca yöneticinin açtığı uyeler/{uid} kaydıyla olur.
+    // Firebase'de kendi kendine hesap açan biri hiçbir veriyi göremez.
+    function uyeYolu() { return /databases/$(database)/documents/uyeler/$(request.auth.uid); }
+    function uye() { return request.auth != null && exists(uyeYolu()); }
+    function ben() { return get(uyeYolu()).data; }
+    function yonetici() { return uye() && ben().rol == 'yonetici'; }
+    function benim(p) { return p is string && p != '' && p == ben().personelId; }
+
+    match /uyeler/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || yonetici());
+      allow write: if yonetici();
+    }
+
+    // Herkes okur, yalnız yönetici yazar
+    match /personel/{id}     { allow read: if uye(); allow write: if yonetici(); }
+    match /duyurular/{id}    { allow read: if uye(); allow write: if yonetici(); }
+    match /egitimler/{id}    { allow read: if uye(); allow write: if yonetici(); }
+    match /ulkeGruplari/{id} { allow read: if uye(); allow write: if yonetici(); }
+    match /tezler/{id}       { allow read: if uye(); allow write: if yonetici(); }
+    match /tatiller/{id}     { allow read: if uye(); allow write: if yonetici(); }
+    match /yokluk/{id}       { allow read: if uye(); allow write: if yonetici(); }
+
+    // Aylık rapor: sorumlusu yalnız durumunu değiştirebilir
+    match /raporlama/{id} {
+      allow read: if uye();
+      allow create, delete: if yonetici();
+      allow update: if yonetici() || (uye() && benim(resource.data.personelId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['durum']));
+    }
+
+    // Takvim kayıtları: herkes ekler, yalnız ekleyen veya yönetici değiştirir
+    match /etkinlikler/{id} {
+      allow read: if uye();
+      allow create: if yonetici() || (uye() && request.resource.data.olusturan == request.auth.uid);
+      allow update: if yonetici() || (uye() && resource.data.olusturan == request.auth.uid
+        && request.resource.data.olusturan == request.auth.uid);
+      allow delete: if yonetici() || (uye() && resource.data.olusturan == request.auth.uid);
+    }
+
+    // İşler: atanan kişi yalnız durum ve notları günceller
+    match /isler/{id} {
+      allow read: if uye();
+      allow create: if yonetici() || (uye() && request.resource.data.olusturan == request.auth.uid);
+      allow update: if yonetici()
+        || (uye() && resource.data.olusturan == request.auth.uid && request.resource.data.olusturan == request.auth.uid)
+        || (uye() && ben().personelId in resource.data.personeller
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['durum', 'notlar']));
+      allow delete: if yonetici() || (uye() && resource.data.olusturan == request.auth.uid);
+    }
+
+    // İzin: kişi yalnız kendi kaydını görür ve onaylanana dek değiştirir; onay yöneticidedir
+    match /izinler/{id} {
+      allow read: if yonetici() || (uye() && benim(resource.data.personelId));
+      allow create: if yonetici() || (uye() && benim(request.resource.data.personelId)
+        && request.resource.data.durum in ['Planlandı', 'Onay Bekliyor']);
+      allow update: if yonetici() || (uye() && benim(resource.data.personelId) && benim(request.resource.data.personelId)
+        && resource.data.durum in ['Planlandı', 'Onay Bekliyor']
+        && request.resource.data.durum in ['Planlandı', 'Onay Bekliyor', 'İptal']);
+      allow delete: if yonetici() || (uye() && benim(resource.data.personelId)
+        && resource.data.durum in ['Planlandı', 'Onay Bekliyor']);
+    }
+
+    // Görevlendirme: herkes görür; onay yöneticidedir
+    match /gorevlendirmeler/{id} {
+      allow read: if uye();
+      allow create: if yonetici() || (uye() && benim(request.resource.data.personelId)
+        && request.resource.data.durum in ['Planlandı', 'Onay Bekliyor']);
+      allow update: if yonetici() || (uye() && benim(resource.data.personelId) && benim(request.resource.data.personelId)
+        && resource.data.durum in ['Planlandı', 'Onay Bekliyor']
+        && request.resource.data.durum in ['Planlandı', 'Onay Bekliyor', 'İptal']);
+      allow delete: if yonetici() || (uye() && benim(resource.data.personelId)
+        && resource.data.durum in ['Planlandı', 'Onay Bekliyor']);
+    }
+  }
+}
