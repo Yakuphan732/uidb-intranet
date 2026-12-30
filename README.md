@@ -35,6 +35,7 @@ Birim içi görev dağılımı, izin, görevlendirme, denetim, eğitim, tez ve t
 Tüm personel tek ortak şifreyle girer; bu hesap yöneticidir, her kaydı görür ve değiştirir. Değişiklikler **Yönetim → Loglar** altında tutulur; kişi, sol menüde seçtiği adla görünür (doğrulanmaz). Loglar siteden silinemez, gerekirse Firebase konsolundan `loglar` koleksiyonu temizlenir. İlk kurulumdaki e-postalı hesap yedektir (giriş ekranı → *Yedek yönetici girişi*).
 
 ## Bakım
+- `js/` veya `css/` içinde değişiklik yaptıysanız yayından önce `./surum.sh` çalıştırın; yoksa telefonlar bir süre eski dosyayı kullanabilir.
 - Her yılın resmî tatillerini **Yönetim** sayfasına ekleyin; izin günü hesabı bu listeyi kullanır.
 - Ayda bir **Yedek indir** ile yedek alın ve kurum içi güvenli bir yerde tutun.
 - Bir personel ayrıldığında ortak şifreyi **Yönetim → Şifreyi değiştir** ile değiştirin.
