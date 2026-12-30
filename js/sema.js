@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const { h } = Y, V = Depo.veri;
-  const S = window.S = { ben: null, sayfa: "ana", ay: Y.bugun().slice(0, 7), gorunum: matchMedia("(max-width:760px)").matches ? "liste" : "ay", gizli: new Set(), kisi: "", ara: "", sekme: "alanlar", yil: "", durum: "", kayit: "", yonSekme: "genel", islem: "" };
+  const S = window.S = { ben: null, sayfa: "ana", ay: Y.bugun().slice(0, 7), mobil: matchMedia("(max-width:760px)").matches, gun: Y.bugun(), gorunum: "ay", gizli: new Set(), kisi: "", ara: "", sekme: "alanlar", yil: "", durum: "", kayit: "", yonSekme: "genel", islem: "" };
 
   const yonetici = () => S.ben?.rol === "yonetici";
   const kisi = id => V.personel.find(p => p.id === id);

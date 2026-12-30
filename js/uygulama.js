@@ -31,9 +31,20 @@
     koy($("#hesap"), Depo.tip === "yerel"
       ? h`<label>Görüntüleyen<select id="rol"><option value="">Yönetici</option>${M.aktif().map(p => h`<option value="${p.id}" ${b.rol !== "yonetici" && b.personelId === p.id ? new Y.Ham("selected") : ""}>${p.ad}</option>`)}</select></label>`
       : h`<span>${b.eposta === UIDB_AYAR.ortakEposta ? "Ortak hesap" : M.kisi(b.personelId)?.ad || b.eposta}<small>${b.rol === "yonetici" ? "Yönetici" : "Personel"}</small></span>${b.eposta === UIDB_AYAR.ortakEposta ? h`<label>Adınız (loglara yazılır)<select id="ben"><option value="">Seçin</option>${M.aktif().map(p => h`<option value="${p.id}" ${p.id === benKim() ? new Y.Ham("selected") : ""}>${p.ad}</option>`)}</select></label>` : ""}<button type="button" class="dugme ufak" data-eylem="cikis">Çıkış</button>`);
+    const alt = [["ana", "Ana sayfa", "M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"], ["takvim", "Takvim", "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"], ["+", "Ekle", "M12 5v14M5 12h14"], ["hareketler", "Kayıtlar", "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"], ["menu", "Menü", "M4 7h16M4 12h16M4 17h16"]];
+    const menuAcik = document.body.classList.contains("menu-acik");
+    koy($("#alt"), h`${alt.map(([s, m, d]) => {
+      const ic = h`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${m}`, secili = s === S.sayfa || (s === "menu" && !["ana", "takvim", "hareketler"].includes(S.sayfa));
+      return s === "+" ? h`<button type="button" class="arti" data-eylem="ekle-sec">${ic}</button>` : s === "menu" ? h`<button type="button" data-eylem="menu" aria-expanded="${menuAcik}" class="${secili ? "secili" : ""}">${ic}</button>` : h`<a href="#${s}" class="${secili ? "secili" : ""}" ${secili ? new Y.Ham('aria-current="page"') : ""}>${ic}</a>`;
+    })}`);
     $("#yerel-not").hidden = Depo.tip !== "yerel";
     const o = document.activeElement, id = o?.id && $("#icerik").contains(o) ? o.id : null, sec = id && "selectionStart" in o ? o.selectionStart : null;
     koy($("#icerik"), G.SAYFA[S.sayfa]());
+    if (S.mobil && $("#icerik .sec")) { // telefonda süzgeçler tek düğmenin arkasında
+      const n = [S.kisi, S.yil, S.durum, S.islem].filter(Boolean).length + (S.sayfa === "takvim" ? S.gizli.size : 0);
+      $("#icerik .arac").insertAdjacentHTML("beforeend", String(h`<button type="button" class="dugme suz" data-eylem="suz" aria-expanded="${!!S.suzAcik}">Süz${n ? ` (${n} etkin)` : ""}</button>`));
+      $("#icerik").classList.toggle("suz-acik", !!S.suzAcik);
+    }
     // CSP satır içi stile izin vermediği için ızgara konumu buradan verilir
     document.querySelectorAll(".hafta [data-s]").forEach(e => { e.style.gridColumn = `${e.dataset.s} / span ${e.dataset.u || 1}`; if (e.dataset.r) e.style.gridRow = e.dataset.r; });
     if (id) { const y = document.getElementById(id); y?.focus(); if (sec != null) try { y.setSelectionRange(sec, sec); } catch { } }
@@ -141,7 +152,7 @@
   /* ---- Eylemler ---- */
   const EYLEM = {
     kapat, olay: d => detay(d.k, d.id), gun: d => gunPencere(d.g), duzenle: d => form(d.k, d.id),
-    ekle: d => form(d.k, null, { ...(d.tur ? { tur: d.tur } : {}), ...(d.g ? { baslangic: d.g, bitis: d.g } : {}) }),
+    ekle: d => form(d.k, null, { ...(d.tur ? { tur: d.tur } : {}), ...(d.g ? { baslangic: d.g, bitis: d.g } : {}), ...(d.g && d.k === "isler" ? { sonTarih: d.g } : {}) }),
     async sil() { const { k, id } = acik; if (!confirm("Bu kayıt silinsin mi? Bu işlem geri alınamaz.")) return; if (await dene(() => k === "izinler" ? Depo.izinSil(id) : Depo.sil(k, id), "Silindi.")) kapat(); },
     onayla(d) { dene(() => Depo.kaydet(d.k, { id: d.id, durum: "Onaylandı" }), "Onaylandı."); },
     rapor(d) { const r = V.raporlama.find(x => x.id === d.id); dene(() => Depo.kaydet("raporlama", { id: r.id, durum: r.durum === "Tamamlandı" ? "Bekliyor" : "Tamamlandı" }), "Güncellendi."); },
@@ -153,7 +164,13 @@
     csv() { const [b, s] = G.CSV[S.sayfa](); Y.indir(`uidb-${S.sayfa}-${Y.bugun()}.csv`, Y.csv(b, s), "text/csv"); },
     yedek() { Y.indir(`uidb-yedek-${Y.bugun()}.json`, JSON.stringify(Object.fromEntries(Depo.HEPSI.map(k => [k, V[k]])), null, 1), "application/json"); },
     yukle: () => $("#dosya").click(),
-    menu() { document.body.classList.toggle("menu-acik"); },
+    menu() { const a = document.body.classList.toggle("menu-acik"); $("#alt [data-eylem=menu]")?.setAttribute("aria-expanded", a); },
+    suz() { S.suzAcik = !S.suzAcik; ciz(); },
+    "gun-sec"(d) { S.gun = d.g; if (d.g.slice(0, 7) !== S.ay) S.ay = d.g.slice(0, 7); ciz(); },
+    "ekle-sec"(d) {
+      const g = d.g || (S.sayfa === "takvim" && S.gorunum === "ay" && S.gun !== Y.bugun() ? S.gun : ""), e = g ? { g } : {};
+      ac(h`${baslikH(g ? `${Y.uzun(g)}: ne ekleyeceksiniz?` : "Ne ekleyeceksiniz?")}<div class="ekle-izgara">${[["İzin", "izinler"], ["Görevlendirme", "gorevlendirmeler"], ["Denetim", "etkinlikler"], ["Toplantı", "etkinlikler"], ["Etkinlik", "etkinlikler"], ["İş", "isler"]].filter(([, k]) => M.yetki("ekle", k)).map(([m, k]) => h`<button type="button" class="${M.sinif(m)}" data-eylem="ekle" data-k="${k}" ${k === "etkinlikler" ? new Y.Ham(`data-tur="${m}"`) : ""} ${g ? new Y.Ham(`data-g="${g}"`) : ""}>${m}</button>`)}${M.yonetici() ? h`<button type="button" class="t-donem" data-eylem="ekle" data-k="duyurular">Duyuru</button>` : ""}</div>`);
+    },
     cikis: () => Depo.cikis(),
     async sifre() { const e = $("#giris-form").elements.eposta; if (!e.value || !e.checkValidity()) { e.focus(); return mesaj("Önce e-posta adresinizi yazın.", true); } dene(() => Depo.sifreUnuttum(e.value), "Hesabınız varsa şifre belirleme bağlantısı e-postanıza gönderildi."); },
     "giris-tur"() { S.epostali = !S.epostali; girisCiz(); $("#giris-form input:not([type=hidden])").focus(); },
@@ -164,7 +181,9 @@
     if (e.target === pencere) { if (!$("#form")) kapat(); return; }
     const b = e.target.closest("[data-eylem]"); if (b) EYLEM[b.dataset.eylem]?.(b.dataset);
     if (e.target.closest("#menu a")) document.body.classList.remove("menu-acik");
+    if (e.target.closest("#alt a, #alt .arti")) document.body.classList.remove("menu-acik");
   });
+  matchMedia("(max-width:760px)").addEventListener("change", e => { S.mobil = e.matches; document.body.classList.remove("menu-acik"); if (S.ben && !S.ben.yetkisiz) ciz(); });
   document.addEventListener("input", e => {
     if (e.target.matches("[data-ara]")) { S.ara = e.target.value; ciz(); }
     else if (e.target.id !== "kayit-turu" && e.target.closest("#form")) formYenile(e.target.name);
@@ -202,7 +221,7 @@
     if (Depo.tip !== "yerel") return;
     if (!tumIzin) { tumIzin = Object.getOwnPropertyDescriptor(V, "izinler").value; Object.defineProperty(V, "izinler", { get: () => M.yonetici() || Depo.icYazim ? tumIzin : tumIzin.filter(M.kendi), set: x => { tumIzin = x; }, enumerable: true }); }
   }
-  function yonlendir() { const e = location.hash.slice(1) || "ana", s = ["izinler", "gorevlendirmeler", "denetimler"].includes(e) ? "hareketler" : e; if (G.SAYFA[s]) { if (s !== S.sayfa) Object.assign(S, { ara: "", durum: "", kisi: "", yil: "", kayit: "", islem: "" }); S.sayfa = s; } ciz(); scrollTo(0, 0); }
+  function yonlendir() { const e = location.hash.slice(1) || "ana", s = ["izinler", "gorevlendirmeler", "denetimler"].includes(e) ? "hareketler" : e; if (G.SAYFA[s]) { if (s !== S.sayfa) Object.assign(S, { ara: "", durum: "", kisi: "", yil: "", kayit: "", islem: "", suzAcik: false }); S.sayfa = s; } ciz(); scrollTo(0, 0); }
   addEventListener("hashchange", () => S.ben && !S.ben.yetkisiz && yonlendir());
 
   Depo.basla(ben => { S.ben = ben; if (ben && !ben.yetkisiz) { yerelSuz(); yonlendir(); if (girisYeni) { girisYeni = false; Depo.girisLogu(); } } else ciz(); }, () => { if (S.ben && !S.ben.yetkisiz) ciz(); }, (k, e) => { console.error(k, e); mesaj(`${k}: ${hataMetni(e)}`, true); });

@@ -21,13 +21,22 @@
     <span class="tarih">${Y.aralik(o.baslangic, o.bitis)}${o.saat ? `, ${o.saat}` : ""}</span>
     <span class="nokta ${sinif(o.tur)}"></span><span class="govde"><b>${o.baslik}</b><small>${o.tur}${o.k !== "yokluk" && o.k !== "izinler" && o.k !== "gorevlendirmeler" && o.personeller.length ? ` · ${adlar(o.personeller)}` : ""}</small></span></button></li>`;
 
+  /* ---- Telefon görünümü parçaları ---- */
+  const masa = (...x) => S.mobil ? "" : x; // telefonda alttaki "Ekle" düğmesi bunların yerini tutar
+  const kisaAy = s => Y.AYLAR[+s.slice(5, 7) - 1].slice(0, 3);
+  const kisaAralik = (a, b) => a === b ? "" : `${+b.slice(8)} ${Y.AYLAR[+b.slice(5, 7) - 1]} gününe dek`;
+  const olayKart = (o, gunlu = true) => h`<li><button type="button" class="olay-kart" data-eylem="olay" data-k="${o.k}" data-id="${o.id}">
+    ${gunlu ? h`<span class="gun-kutu"><b>${+o.baslangic.slice(8)}</b>${kisaAy(o.baslangic)}</span>` : ""}<span class="serit ${sinif(o.tur)}"></span>
+    <span class="govde"><b>${o.baslik}</b><small>${[o.saat, o.tur, kisaAralik(o.baslangic, o.bitis), !["yokluk", "gorevlendirmeler"].includes(o.k) && o.personeller.length ? adlar(o.personeller) : ""].filter(Boolean).join(" · ")}</small></span></button></li>`;
+  const kartListe = (l, gunlu) => h`<ul class="kart-liste">${l.map(o => olayKart(o, gunlu))}</ul>`;
+
   /* Kişi × gün çizelgesi */
   function cizelge(a, n) {
     const gun = Array.from({ length: n }, (_, i) => Y.ekle(a, i)), b = gun[n - 1], hepsi = M.olaylar(a, b);
     const kapali = g => { const w = Y.tarih(g).getDay(); return w === 0 || w === 6 || V.tatiller.some(t => !t.yarimGun && g >= t.baslangic && g <= t.bitis); };
     const turler = ["İzin", "Görevlendirme", "Denetim", "Eğitim", "Toplantı", "Etkinlik"];
     return h`<div class="cizelge-kap" tabindex="0" role="region" aria-label="Kişi ve gün çizelgesi"><table class="cizelge"><thead><tr><th scope="col">Personel</th>${gun.map(g => h`<th scope="col" class="${kapali(g) ? "kapali" : ""} ${g === Y.bugun() ? "bugun" : ""}" title="${Y.uzun(g)}"><small>${["Pz", "Pt", "Sa", "Ça", "Pe", "Cu", "Ct"][Y.tarih(g).getDay()]}</small>${+g.slice(8)}</th>`)}</tr></thead>
-    <tbody>${M.aktif().filter(p => !S.kisi || S.sayfa !== "takvim" || p.id === S.kisi).map(p => h`<tr><th scope="row">${p.ad}</th>${gun.map(g => {
+    <tbody>${M.aktif().filter(p => !S.kisi || S.sayfa !== "takvim" || p.id === S.kisi).map(p => h`<tr><th scope="row">${S.mobil ? p.ad.replace(/^Dr\. /, "").split(" ").map((x, i, l) => i && i === l.length - 1 ? x[0] + "." : x).join(" ") : p.ad}</th>${gun.map(g => {
       const o = turler.map(t => hepsi.find(x => x.tur === t && x.personeller.includes(p.id) && g >= x.baslangic && g <= x.bitis)).find(Boolean);
       return h`<td class="${kapali(g) ? "kapali" : ""}">${o ? h`<button type="button" class="${sinif(o.tur)} ${o.bekliyor ? "bekliyor" : ""}" data-eylem="olay" data-k="${o.k}" data-id="${o.id}" title="${o.baslik}" aria-label="${p.ad}, ${Y.uzun(g)}: ${o.baslik}"></button>` : ""}</td>`;
     })}</tr>`)}</tbody></table></div>
@@ -44,6 +53,7 @@
     const isler = V.isler.filter(r => r.durum !== "Tamamlandı" && (!ben || (r.personeller || []).includes(ben))).sort((a, b) => (a.sonTarih || "9").localeCompare(b.sonTarih || "9")).slice(0, 6);
     const rapor = [...V.raporlama].sort((a, b) => a.ay.localeCompare(b.ay)).filter(r => r.ay >= g.slice(0, 7)).slice(0, 3);
     const duyuru = V.duyurular.filter(d => !d.sonGun || d.sonGun >= g).sort((a, b) => b.tarih.localeCompare(a.tarih)).slice(0, 4);
+    if (S.mobil) return anaMobil({ g, ben, bugunku, yakin, bekleyen, isler, rapor, duyuru });
     return h`${ust(`${Y.uzun(g)}, ${Y.gunAdi(g)}`, ekleD("etkinlikler", "Takvime ekle"), yetki("ekle", "izinler") ? dugme("ekle", "İzin gir", { k: "izinler" }) : "")}
     ${duyuru.length || yonetici() ? h`<section class="duyurular"><div class="baslik"><h2>Duyurular</h2>${yonetici() ? dugme("ekle", "Duyuru ekle", { k: "duyurular" }, "ufak") : ""}</div>${duyuru.length ? duyuru.map(d => h`<article><time>${Y.uzun(d.tarih)}</time><div><h3>${d.baslik}</h3><p class="metin">${d.metin}</p></div>${duzD("duyurular", d)}</article>`) : bos("Yayında duyuru yok.")}</section>` : ""}
     <section class="kutu"><div class="baslik"><h2>Önümüzdeki iki hafta</h2><a href="#takvim">Takvimi aç</a></div>${cizelge(g, 14)}</section>
@@ -55,6 +65,17 @@
       <section class="kutu"><div class="baslik"><h2>Aylık rapor sorumlusu</h2><a href="#gorevler" data-eylem="sekme" data-s="rapor">Yıllık plan</a></div>${rapor.length ? h`<ul class="liste">${rapor.map(r => h`<li class="yatay"><span>${ayAdi(r.ay)}</span><b>${ad(r.personelId)}</b></li>`)}</ul>` : bos("Planlanmış rapor yok.")}</section>
     </div></div>`;
   };
+  function anaMobil({ g, ben, bugunku, yakin, bekleyen, isler, rapor, duyuru }) {
+    const yok = bugunku.filter(o => ["İzin", "Görevlendirme", "Denetim"].includes(o.tur)), diger = bugunku.filter(o => !yok.includes(o));
+    return h`<header class="gun-baslik"><p>${Y.gunAdi(g)}</p><h1>${Y.uzun(g)}</h1></header>
+    ${duyuru.map(d => h`<button type="button" class="duyuru-m" data-eylem="olay" data-k="duyurular" data-id="${d.id}"><b>${d.baslik}</b><span>${d.metin}</span></button>`)}
+    <section class="kutu"><h2>Bugün</h2>${bugunku.length ? h`${diger.length ? kartListe(diger, false) : ""}${yok.length ? h`<h3 class="alt-baslik">Dairede olmayanlar</h3>${kartListe(yok, false)}` : ""}` : bos("Kayıt yok, herkes dairede.")}</section>
+    ${bekleyen.length ? h`<section class="kutu"><h2>Onay bekleyen görevlendirmeler</h2><ul class="kart-liste">${bekleyen.map(r => h`<li class="onay-m"><div><b>${ad(r.personelId)}</b><small>${r.konu} · ${Y.aralik(r.baslangic, r.bitis)}</small></div>${yonetici() ? h`<div class="eylemler">${dugme("onayla", "Onayla", { k: "gorevlendirmeler", id: r.id }, "ana")}${dugme("duzenle", "İncele", { k: "gorevlendirmeler", id: r.id })}</div>` : ""}</li>`)}</ul></section>` : ""}
+    ${isler.length ? h`<section class="kutu"><div class="baslik"><h2>${ben ? "İşlerim" : "Açık işler"}</h2><a href="#isler">Tümü</a></div><ul class="kart-liste">${isler.slice(0, 4).map(r => h`<li><button type="button" class="olay-kart" data-eylem="olay" data-k="isler" data-id="${r.id}"><span class="serit t-is"></span><span class="govde"><b>${r.baslik}</b><small>${r.sonTarih ? h`<span class="${r.sonTarih < g ? "gecikti" : ""}">${r.sonTarih < g ? "Gecikti" : "Son gün"}: ${Y.uzun(r.sonTarih)}</span>` : "Son tarih yok"}${ben ? "" : ` · ${adlar(r.personeller)}`}</small></span></button></li>`)}</ul></section>` : ""}
+    <section class="kutu"><div class="baslik"><h2>Yaklaşanlar</h2><a href="#takvim">Takvim</a></div>${yakin.length ? kartListe(yakin.slice(0, 5)) : bos("Önümüzdeki 45 günde kayıt yok.")}</section>
+    <section class="kutu"><h2>7 günde kim nerede</h2>${cizelge(g, 7)}</section>
+    ${rapor.length ? h`<section class="kutu"><div class="baslik"><h2>Aylık rapor sorumlusu</h2><a href="#gorevler" data-eylem="sekme" data-s="rapor">Yıllık plan</a></div><ul class="liste">${rapor.slice(0, 2).map(r => h`<li class="yatay"><span>${ayAdi(r.ay)}</span><b>${ad(r.personelId)}</b></li>`)}</ul></section>` : ""}`;
+  }
   const ayAdi = s => `${Y.AYLAR[+s.slice(5, 7) - 1]} ${s.slice(0, 4)}`;
 
   const suz = o => o.filter(x => !S.gizli.has(x.tur) && (!S.kisi || x.personeller.includes(S.kisi) || ["Resmî tatil", "Dönem"].includes(x.tur)));
@@ -79,17 +100,27 @@
       })}${cubuk}</div>`;
     })}</div>`;
   }
+  /* Telefonda ay: günlerde renkli noktalar, seçilen günün kayıtları altta */
+  function ayMobil(ilk) {
+    const bas = Y.ekle(ilk, -((Y.tarih(ilk).getDay() + 6) % 7)), son = Y.ekle(Y.ayEkle(ilk, 1), -1), n = Math.ceil((Y.fark(bas, son) + 1) / 7) * 7;
+    const hepsi = suz(M.olaylar(bas, Y.ekle(bas, n - 1))), g = S.gun.slice(0, 7) === ilk.slice(0, 7) ? S.gun : ilk, gunde = x => hepsi.filter(o => o.baslangic <= x && o.bitis >= x);
+    return h`<div class="may" role="group" aria-label="${ayAdi(ilk)}">${["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"].map(x => h`<span class="mad">${x}</span>`)}${Array.from({ length: n }, (_, i) => {
+      const x = Y.ekle(bas, i), o = gunde(x), t = [...new Set(o.map(y => y.tur))].filter(y => y !== "Dönem"), w = i % 7 > 4 || V.tatiller.some(y => !y.yarimGun && x >= y.baslangic && x <= y.bitis);
+      return h`<button type="button" class="mgun ${x.slice(0, 7) !== ilk.slice(0, 7) ? "disi" : ""} ${w ? "kapali" : ""} ${x === Y.bugun() ? "bugun" : ""}" data-eylem="gun-sec" data-g="${x}" aria-pressed="${x === g}" aria-label="${Y.uzun(x)}, ${o.length} kayıt"><span>${+x.slice(8)}</span><i>${t.slice(0, 4).map(y => h`<em class="${sinif(y)}"></em>`)}</i></button>`;
+    })}</div>
+    <section class="kutu gun-kayit"><div class="baslik"><h2>${Y.uzun(g)}, ${Y.gunAdi(g)}</h2>${dugme("ekle-sec", "Ekle", { g }, "ufak")}</div>${gunde(g).length ? kartListe(gunde(g), false) : bos("Bu günde kayıt yok.")}</section>`;
+  }
   SAYFA.takvim = () => {
     const ilk = S.ay + "-01", liste = S.gorunum === "liste";
     let ic;
-    if (S.gorunum === "ay") ic = ayGorunum(ilk);
+    if (S.gorunum === "ay") ic = S.mobil ? ayMobil(ilk) : ayGorunum(ilk);
     else if (S.gorunum === "kisiler") ic = cizelge(ilk, Y.fark(ilk, Y.ayEkle(ilk, 1)));
     else {
       const o = suz(M.olaylar(ilk, Y.ekle(Y.ayEkle(ilk, 12), -1))), grup = new Map();
       o.forEach(x => { const a = x.baslangic < ilk ? S.ay : x.baslangic.slice(0, 7); grup.set(a, [...(grup.get(a) || []), x]); });
-      ic = grup.size ? [...grup].map(([a, l]) => h`<section class="liste-ay"><h2>${ayAdi(a)}</h2><ul class="liste">${l.map(olaySatir)}</ul></section>`) : bos("Bu 12 ayda seçime uyan kayıt yok.");
+      ic = grup.size ? [...grup].map(([a, l]) => h`<section class="liste-ay"><h2>${ayAdi(a)}</h2>${S.mobil ? kartListe(l) : h`<ul class="liste">${l.map(olaySatir)}</ul>`}</section>`) : bos("Bu 12 ayda seçime uyan kayıt yok.");
     }
-    return h`${ust("Takvim", ekleD("etkinlikler", "Kayıt ekle"), dugme("ics", "Outlook / telefona aktar"), dugme("yazdir", "Yazdır"))}
+    return h`${ust("Takvim", masa(ekleD("etkinlikler", "Kayıt ekle")), dugme("ics", S.mobil ? "Telefona aktar" : "Outlook / telefona aktar", {}, S.mobil ? "ufak" : ""), masa(dugme("yazdir", "Yazdır")))}
     <div class="arac"><div class="gezin">${dugme("ay", "‹", { n: -1 }, "ok")}<strong>${liste ? `${ayAdi(ilk)} – 12 ay` : ayAdi(ilk)}</strong>${dugme("ay", "›", { n: 1 }, "ok")}${dugme("ay", "Bugün", { n: 0 }, "ufak")}</div>
     <div class="sekmeler" role="group" aria-label="Görünüm">${[["ay", "Ay"], ["liste", "Liste"], ["kisiler", "Kişiler"]].map(([v, m]) => h`<button type="button" data-eylem="gorunum" data-v="${v}" aria-pressed="${S.gorunum === v}">${m}</button>`)}</div>${kisiSec()}</div>
     ${S.gorunum !== "kisiler" ? h`<div class="suzgec" role="group" aria-label="Gösterilen türler">${M.TURLER.map(t => h`<button type="button" class="${sinif(t)}" data-eylem="tur" data-t="${t}" aria-pressed="${!S.gizli.has(t)}">${t}</button>`)}</div>` : ""}${ic}`;
@@ -145,10 +176,10 @@
     const topla = (p, d) => V.izinler.filter(r => r.personelId === p.id && r.tur === "Yıllık İzin" && M.izinDurum(r) === d && r.baslangic <= yil + "-12-31" && r.bitis >= yil + "-01-01").reduce((t, r) => t + Y.isGunu(r.baslangic < yil ? yil + "-01-01" : r.baslangic, r.bitis > yil + "-12-31" ? yil + "-12-31" : r.bitis, V.tatiller), 0);
     const kisiler = yonetici() ? M.aktif() : M.aktif().filter(p => p.id === S.ben.personelId);
     const durumlar = [...new Set(hepsi.filter(secili).map(x => x.durum).filter(Boolean))];
-    return h`${ust("İzin, görev ve denetim", ekleD("izinler", "İzin ekle"), ekleD("gorevlendirmeler", "Görevlendirme ekle"), ekleD("etkinlikler", "Denetim ekle", { tur: "Denetim" }), dugme("csv", "Excel'e aktar"))}
+    return h`${ust("İzin, görev ve denetim", masa(ekleD("izinler", "İzin ekle"), ekleD("gorevlendirmeler", "Görevlendirme ekle"), ekleD("etkinlikler", "Denetim ekle", { tur: "Denetim" }), dugme("csv", "Excel'e aktar")))}
     <div class="arac"><div class="sekmeler" role="group" aria-label="Kayıt türü">${[["", "Tümü"], ["İzin", "İzinler"], ["Görevlendirme", "Görevlendirmeler"], ["Denetim", "Denetimler"]].map(([v, m]) => h`<button type="button" data-eylem="kayit" data-v="${v}" aria-pressed="${S.kayit === v}">${m}</button>`)}</div>
     ${yilSec(hepsi.map(x => x.r))}${secim("durum", "Durum", S.durum, [["", "Tümü"], ...durumlar.map(x => [x, x])])}${kisiSec()}${araKutu("Konu, yer veya kişi")}</div>
-    ${tablo(["Personel", "Kayıt", "Konu / tür", "Yer", "Tarih", "Süre", "Durum", ""], l.map(x => [h`<b>${adlar(x.kisiler)}</b>`, h`<span class="kayit"><span class="nokta ${sinif(x.kayit)}"></span>${x.kayit}</span>`,
+    ${S.mobil && l.length ? h`<ul class="kartlar">${l.map(x => h`<li><button type="button" data-eylem="olay" data-k="${x.k}" data-id="${x.r.id}"><span class="ust-satir"><b>${adlar(x.kisiler)}</b>${durum(x.durum)}</span><span class="kayit"><span class="nokta ${sinif(x.kayit)}"></span>${[x.kayit, x.konu || (x.tur !== x.kayit ? x.tur : ""), x.r.yer].filter(Boolean).join(" · ")}</span><small>${Y.aralik(x.r.baslangic, x.r.bitis)} · ${sureMetni(x)}</small></button></li>`)}</ul>` : tablo(["Personel", "Kayıt", "Konu / tür", "Yer", "Tarih", "Süre", "Durum", ""], l.map(x => [h`<b>${adlar(x.kisiler)}</b>`, h`<span class="kayit"><span class="nokta ${sinif(x.kayit)}"></span>${x.kayit}</span>`,
       h`${x.konu || x.tur}${x.k === "gorevlendirmeler" ? h`<small>${x.tur}</small>` : ""}${x.r.vekil ? h`<small>Vekil: ${ad(x.r.vekil)}</small>` : ""}${x.r.aciklama ? h`<small class="metin">${x.r.aciklama}</small>` : ""}`,
       x.r.yer || "–", Y.aralik(x.r.baslangic, x.r.bitis), sureMetni(x), durum(x.durum),
       h`<div class="eylemler">${yonetici() && x.k === "gorevlendirmeler" && x.durum === "Onay Bekliyor" ? dugme("onayla", "Onayla", { k: x.k, id: x.r.id }, "ufak ana") : ""}${duzD(x.k, x.r)}</div>`]), hepsi.length ? "Seçime uyan kayıt yok." : "Henüz kayıt yok.")}
